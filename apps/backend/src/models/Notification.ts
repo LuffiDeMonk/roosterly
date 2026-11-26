@@ -9,6 +9,9 @@ export type NotificationType =
   | 'SWAP_ACCEPTED'
   | 'SWAP_APPROVED'
   | 'SWAP_REJECTED'
+  | 'LEAVE_REQUESTED'
+  | 'LEAVE_APPROVED'
+  | 'LEAVE_REJECTED'
   | 'LEAVE_DECISION'
   | 'UPCOMING_SHIFT'
   | 'SYSTEM';
@@ -55,6 +58,9 @@ const NotificationSchema = new Schema<INotification>(
         'SWAP_ACCEPTED',
         'SWAP_APPROVED',
         'SWAP_REJECTED',
+        'LEAVE_REQUESTED',
+        'LEAVE_APPROVED',
+        'LEAVE_REJECTED',
         'LEAVE_DECISION',
         'UPCOMING_SHIFT',
         'SYSTEM',

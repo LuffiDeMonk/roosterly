@@ -2,15 +2,32 @@ import { forwardRef, type HTMLAttributes, type InputHTMLAttributes, type Textare
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-export const InputGroup = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+export const inputGroupVariants = cva(
+  "group/input-group relative flex has-[textarea]:h-auto w-full min-w-0 items-center rounded-xl border border-input bg-card/60 dark:bg-white/[0.03] text-foreground transition-all duration-150 hover:border-zinc-400 dark:hover:border-zinc-500 focus-within:bg-background focus-within:border-primary focus-within:ring-0 focus-within:outline-none",
+  {
+    variants: {
+      size: {
+        default: "h-11 rounded-xl text-sm",
+        sm: "h-9 rounded-lg text-xs",
+        lg: "h-12 rounded-xl text-base",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  }
+);
+
+export interface InputGroupProps
+  extends HTMLAttributes<HTMLDivElement>,
+    VariantProps<typeof inputGroupVariants> {}
+
+export const InputGroup = forwardRef<HTMLDivElement, InputGroupProps>(
+  ({ className, size = "default", ...props }, ref) => (
     <div
       ref={ref}
       data-slot="input-group"
-      className={cn(
-        "group/input-group relative flex h-11 has-[textarea]:h-auto w-full min-w-0 items-center overflow-hidden rounded-xl border border-input bg-secondary text-foreground transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-card",
-        className
-      )}
+      className={cn(inputGroupVariants({ size }), className)}
       {...props}
     />
   )
@@ -51,7 +68,7 @@ export const InputGroupInput = forwardRef<HTMLInputElement, InputHTMLAttributes<
       ref={ref}
       data-slot="input-group-control"
       className={cn(
-        "flex h-full w-full min-w-0 rounded-[inherit] bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-full w-full min-w-0 rounded-[inherit] border-0 border-none bg-transparent px-3.5 py-0 text-inherit placeholder:text-muted-foreground/60 shadow-none outline-none focus:border-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -66,7 +83,7 @@ export const InputGroupTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAt
       ref={ref}
       data-slot="input-group-control"
       className={cn(
-        "flex min-h-[80px] w-full min-w-0 resize-y rounded-[inherit] bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "flex min-h-[90px] w-full min-w-0 resize-y rounded-[inherit] border-0 border-none bg-transparent px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 shadow-none outline-none focus:border-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}

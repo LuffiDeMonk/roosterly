@@ -1,18 +1,19 @@
 import {
+  forwardRef,
   useState,
   useMemo,
   useRef,
   useEffect,
   useCallback,
-  type MouseEvent,
   type KeyboardEvent,
   type UIEvent,
 } from "react";
-import { Clock, X } from "lucide-react";
+import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/shared/button";
 import { Dropdown } from "@/components/shared/dropdown";
 import { Label } from "@/components/shared/label";
+import { FIELD_SIZE_CLASSES, type FieldSize } from "@/components/shared/field-size";
 
 export interface TimePickerProps {
   /** Controlled time string (e.g. "14:30:00" or "02:30 PM") */
@@ -21,8 +22,14 @@ export interface TimePickerProps {
   defaultValue?: string | null;
   /** Callback fired when selected time changes */
   onChange?: (time: string | null) => void;
+  /** Minimum selectable time (e.g. "07:00"). Times before or equal to this will be disabled */
+  minTime?: string | null;
+  /** Maximum selectable time (e.g. "23:00"). Times after or equal to this will be disabled */
+  maxTime?: string | null;
   /** Time format pattern (e.g. HH:mm:ss, hh:mm:ss A, HH:mm) */
   format?: string;
+  /** Optional custom display format for the trigger button (e.g. hh:mm A). If omitted, uses format */
+  displayFormat?: string;
   /** Enable 12-hour format with AM/PM column selector */
   use12Hours?: boolean;
   /** Whether to show the seconds column */
@@ -43,6 +50,8 @@ export interface TimePickerProps {
   placeholder?: string;
   /** Label text displayed above the control */
   label?: string;
+  /** Sizing variant matching design system: 'default' (h-11), 'sm' (h-9), 'lg' (h-12) */
+  size?: FieldSize;
   /** Validation error message displayed below the input */
   error?: string;
   /** Helper subtext displayed below the input */
@@ -66,6 +75,18 @@ interface ParsedTime {
   ampm: "AM" | "PM";
 }
 
+export function timeStringToMinutes(str?: string | null): number | null {
+  if (!str) return null;
+  const match = str.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?$/i);
+  if (!match) return null;
+  let h = parseInt(match[1] ?? "0", 10);
+  const m = parseInt(match[2] ?? "0", 10);
+  const ampm = match[4]?.toUpperCase();
+  if (ampm === "PM" && h < 12) h += 12;
+  if (ampm === "AM" && h === 12) h = 0;
+  return h * 60 + m;
+}
+
 function parseTimeString(
   str: string | null | undefined,
   use12Hours: boolean
@@ -80,12 +101,16 @@ function parseTimeString(
     let hour = parseInt(match12[1] ?? "0", 10);
     const minute = parseInt(match12[2] ?? "0", 10);
     const second = match12[3] ? parseInt(match12[3], 10) : 0;
-    let ampm: "AM" | "PM" = match12[4]?.toUpperCase() === "PM" ? "PM" : "AM";
+    let ampm: "AM" | "PM";
+    if (match12[4]) {
+      ampm = match12[4].toUpperCase() === "PM" ? "PM" : "AM";
+    } else {
+      ampm = hour >= 12 ? "PM" : "AM";
+    }
 
     if (use12Hours) {
       if (hour > 12) {
         hour = hour % 12 || 12;
-        ampm = "PM";
       } else if (hour === 0) {
         hour = 12;
       }
@@ -285,29 +310,35 @@ function WheelColumn<T extends number | string>({
   );
 }
 
-export function TimePicker({
-  value: controlledValue,
-  defaultValue = null,
-  onChange,
-  use12Hours = true,
-  showSecond = false,
-  hourStep = 1,
-  minuteStep = 1,
-  secondStep = 1,
-  disabledHours,
-  disabledMinutes,
-  disabledSeconds,
-  placeholder = "Select time",
-  label,
-  error,
-  helperText,
-  disabled = false,
-  allowClear = true,
-  className,
-  format: customFormat,
-  confirmText = "Confirm",
-  showNow = true,
-}: TimePickerProps) {
+export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function TimePicker(
+  {
+    value: controlledValue,
+    defaultValue = null,
+    onChange,
+    minTime,
+    maxTime,
+    use12Hours = true,
+    showSecond = false,
+    hourStep = 1,
+    minuteStep = 1,
+    secondStep = 1,
+    disabledHours,
+    disabledMinutes,
+    disabledSeconds,
+    placeholder = "Select time",
+    label,
+    size = "default",
+    error,
+    helperText,
+    disabled = false,
+    className,
+    format: customFormat,
+    displayFormat,
+    confirmText = "Confirm",
+    showNow = true,
+  },
+  ref
+) {
   const format = useMemo(() => {
     if (customFormat) return customFormat;
     const shouldShowSec = showSecond !== undefined ? showSecond : false;
@@ -329,6 +360,13 @@ export function TimePicker({
     return parseTimeString(activeValueStr, use12Hours);
   }, [activeValueStr, use12Hours]);
 
+  const displayValue = useMemo(() => {
+    if (parsedTime) {
+      return formatTimeString(parsedTime, displayFormat || format, use12Hours);
+    }
+    return activeValueStr || "";
+  }, [parsedTime, displayFormat, format, use12Hours, activeValueStr]);
+
   const [selectedHour, setSelectedHour] = useState<number>(
     parsedTime?.hour ?? (use12Hours ? 12 : 0)
   );
@@ -342,6 +380,9 @@ export function TimePicker({
     parsedTime?.ampm ?? "AM"
   );
 
+  const minMinutes = useMemo(() => timeStringToMinutes(minTime), [minTime]);
+  const maxMinutes = useMemo(() => timeStringToMinutes(maxTime), [maxTime]);
+
   useEffect(() => {
     if (parsedTime) {
       setSelectedHour(parsedTime.hour);
@@ -352,6 +393,17 @@ export function TimePicker({
   }, [parsedTime, open]);
 
   const commitTime = (h: number, m: number, s: number, ampm: "AM" | "PM") => {
+    let h24 = h;
+    if (use12Hours) {
+      if (ampm === "PM" && h < 12) h24 = h + 12;
+      else if (ampm === "PM" && h === 12) h24 = 12;
+      else if (ampm === "AM" && h === 12) h24 = 0;
+      else if (ampm === "AM" && h < 12) h24 = h;
+    }
+    const curMin = h24 * 60 + m;
+    if (minMinutes !== null && curMin <= minMinutes) return;
+    if (maxMinutes !== null && curMin >= maxMinutes) return;
+
     const formatted = formatTimeString(
       { hour: h, minute: m, second: s, ampm },
       format,
@@ -403,14 +455,6 @@ export function TimePicker({
     setOpen(false);
   };
 
-  const handleClear = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (controlledValue === undefined) {
-      setInternalValue(null);
-    }
-    onChange?.(null);
-  };
-
   const pad = (n: number) => String(n).padStart(2, "0");
 
   const disabledH = disabledHours ? disabledHours() : [];
@@ -424,26 +468,59 @@ export function TimePicker({
     const maxHour = use12Hours ? 12 : 23;
     const startHour = use12Hours ? 1 : 0;
     for (let h = startHour; h <= maxHour; h += hourStep) {
+      let h24 = h;
+      if (use12Hours) {
+        if (selectedAmpm === "PM" && h < 12) h24 = h + 12;
+        else if (selectedAmpm === "PM" && h === 12) h24 = 12;
+        else if (selectedAmpm === "AM" && h === 12) h24 = 0;
+        else if (selectedAmpm === "AM" && h < 12) h24 = h;
+      }
+
+      let isDisabled = disabledH.includes(h);
+      if (!isDisabled && minMinutes !== null && h24 * 60 + 59 <= minMinutes) {
+        isDisabled = true;
+      }
+      if (!isDisabled && maxMinutes !== null && h24 * 60 >= maxMinutes) {
+        isDisabled = true;
+      }
+
       list.push({
         value: h,
         label: use12Hours ? String(h) : pad(h),
-        disabled: disabledH.includes(h),
+        disabled: isDisabled,
       });
     }
     return list;
-  }, [use12Hours, hourStep, disabledH]);
+  }, [use12Hours, hourStep, disabledH, selectedAmpm, minMinutes, maxMinutes]);
 
   const minuteItems = useMemo(() => {
     const list: Array<{ value: number; label: string; disabled?: boolean }> = [];
+    let h24 = selectedHour;
+    if (use12Hours) {
+      if (selectedAmpm === "PM" && selectedHour < 12) h24 = selectedHour + 12;
+      else if (selectedAmpm === "PM" && selectedHour === 12) h24 = 12;
+      else if (selectedAmpm === "AM" && selectedHour === 12) h24 = 0;
+      else if (selectedAmpm === "AM" && selectedHour < 12) h24 = selectedHour;
+    }
+
     for (let m = 0; m < 60; m += minuteStep) {
+      const curMin = h24 * 60 + m;
+      let isDisabled = disabledM.includes(m);
+      if (!isDisabled && minMinutes !== null && curMin <= minMinutes) {
+        isDisabled = true;
+      }
+      if (!isDisabled && maxMinutes !== null && curMin >= maxMinutes) {
+        isDisabled = true;
+      }
+
       list.push({
         value: m,
         label: pad(m),
-        disabled: disabledM.includes(m),
+        disabled: isDisabled,
       });
     }
     return list;
-  }, [minuteStep, disabledM]);
+  }, [minuteStep, disabledM, selectedHour, selectedAmpm, use12Hours, minMinutes, maxMinutes]);
 
   const secondItems = useMemo(() => {
     const list: Array<{ value: number; label: string; disabled?: boolean }> = [];
@@ -458,16 +535,53 @@ export function TimePicker({
   }, [secondStep, disabledS]);
 
   const ampmItems = useMemo(() => {
+    let amDisabled = false;
+    let pmDisabled = false;
+    if (minMinutes !== null && minMinutes >= 720) amDisabled = true;
+    if (maxMinutes !== null && maxMinutes < 720) pmDisabled = true;
     return [
-      { value: "AM" as const, label: "AM" },
-      { value: "PM" as const, label: "PM" },
+      { value: "AM" as const, label: "AM", disabled: amDisabled },
+      { value: "PM" as const, label: "PM", disabled: pmDisabled },
     ];
-  }, []);
+  }, [minMinutes, maxMinutes]);
+
+  useEffect(() => {
+    if (use12Hours) {
+      const curAmpm = ampmItems.find((a) => a.value === selectedAmpm);
+      if (curAmpm?.disabled) {
+        const nextAmpm = ampmItems.find((a) => !a.disabled);
+        if (nextAmpm) setSelectedAmpm(nextAmpm.value);
+      }
+    }
+  }, [use12Hours, ampmItems, selectedAmpm]);
+
+  useEffect(() => {
+    const curH = hourItems.find((it) => it.value === selectedHour);
+    if (curH?.disabled) {
+      const nextH = hourItems.find((it) => !it.disabled);
+      if (nextH) setSelectedHour(nextH.value);
+    }
+  }, [hourItems, selectedHour]);
+
+  useEffect(() => {
+    const curM = minuteItems.find((it) => it.value === selectedMinute);
+    if (curM?.disabled) {
+      const nextM = minuteItems.find((it) => !it.disabled);
+      if (nextM) setSelectedMinute(nextM.value);
+    }
+  }, [minuteItems, selectedMinute]);
+
+  const sizeClasses = FIELD_SIZE_CLASSES[size] || FIELD_SIZE_CLASSES.default;
 
   return (
-    <div className="flex w-full flex-col">
+    <div ref={ref} className="flex w-full flex-col">
       {label && (
-        <Label className="mb-2 block text-sm font-medium text-foreground">
+        <Label
+          className={cn(
+            "mb-1.5 block font-medium text-foreground",
+            size === "sm" ? "text-xs" : "text-sm"
+          )}
+        >
           {label}
         </Label>
       )}
@@ -479,7 +593,7 @@ export function TimePicker({
         placement="bottomLeft"
         disabled={disabled}
         menu={{ items: [] }}
-        overlayClassName="w-auto max-w-none p-0 overflow-visible border border-border shadow-xl rounded-2xl"
+        overlayClassName="w-auto max-w-none p-0 overflow-visible border border-border shadow-xl rounded-2xl z-[60]"
         dropdownRender={() => (
           <div
             onClick={(e) => e.stopPropagation()}
@@ -575,40 +689,31 @@ export function TimePicker({
           disabled={disabled}
           aria-label={label || placeholder}
           className={cn(
-            "flex h-11 w-full items-center justify-between rounded-xl border border-input bg-secondary px-3.5 py-2 text-sm text-left transition-all",
-            "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20",
+            "flex w-full items-center justify-between border border-input bg-card/60 dark:bg-white/[0.03] text-left transition-all hover:border-zinc-400 dark:hover:border-zinc-500",
+            "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-0",
             "disabled:cursor-not-allowed disabled:opacity-40",
+            sizeClasses,
             error && "border-destructive focus-visible:border-destructive",
-            "dark:bg-card",
             className
           )}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <Clock
+              className={cn(
+                "shrink-0 text-muted-foreground",
+                size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"
+              )}
+            />
             <span
               className={cn(
                 "truncate",
-                activeValueStr
+                displayValue
                   ? "text-foreground"
                   : "text-muted-foreground"
               )}
             >
-              {activeValueStr || placeholder}
+              {displayValue || placeholder}
             </span>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            {allowClear && activeValueStr && !disabled && (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Clear time"
-                onClick={handleClear}
-                className="rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </span>
-            )}
           </div>
         </button>
       </Dropdown>
@@ -625,6 +730,6 @@ export function TimePicker({
       )}
     </div>
   );
-}
+});
 
 export default TimePicker;

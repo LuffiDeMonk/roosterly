@@ -2,25 +2,18 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
+  Modal,
+  Button,
+  Input,
   Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
+  toast,
+} from '@/components/shared';
 import { useTeam } from '@/context/team-context';
-import { toast } from '@/components/ui/sonner';
 import { joinTeamSchema, type JoinTeamFormValues } from '@/schemas/team';
 
 interface JoinTeamDialogProps {
@@ -50,60 +43,63 @@ export const JoinTeamDialog: React.FC<JoinTeamDialogProps> = ({ open, onOpenChan
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <DialogHeader>
-              <DialogTitle>Join a Ward or Department</DialogTitle>
-              <DialogDescription>
-                Enter the 6-character code provided by your ward supervisor or facility administrator.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="py-4 space-y-4">
-              <FormField
-                control={form.control}
-                name="code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>6-Character Ward Code</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g. ED4B92"
-                        maxLength={6}
-                        className="text-center font-mono tracking-widest uppercase text-lg"
-                        autoFocus
-                        {...field}
-                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={form.formState.isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                loading={form.formState.isSubmitting}
-                disabled={!form.formState.isValid}
-              >
-                Join Ward
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title="Join a Ward or Department"
+      description="Enter the 6-character code provided by your ward supervisor or facility administrator."
+      width={480}
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onOpenChange(false)}
+            disabled={form.formState.isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="join-team-form"
+            loading={form.formState.isSubmitting}
+            disabled={!form.formState.isValid}
+          >
+            Join Ward
+          </Button>
+        </div>
+      }
+    >
+      <Form {...form}>
+        <form
+          id="join-team-form"
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-4 py-1"
+        >
+          <FormField
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>6-Character Ward Code</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="e.g. ED4B92"
+                    maxLength={6}
+                    className="text-center font-mono tracking-widest uppercase text-lg"
+                    autoFocus
+                    {...field}
+                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </form>
+      </Form>
+    </Modal>
   );
 };
+
+export const JoinTeamModal = JoinTeamDialog;

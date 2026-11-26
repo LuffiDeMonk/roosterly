@@ -1,48 +1,85 @@
-import { useMemo, useState, useEffect } from "react";
+import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Select, type SelectOption } from "@/components/shared/select";
-import {
-  DAY_NAMES,
-  MONTH_NAMES,
-  generateCalendarDays,
-  isDateInRange,
-  isSameDay,
-  isBeforeDay,
-  isAfterDay,
-} from "@/components/shared/date-picker/date-utils";
-
-export type CalendarMode = "single" | "range";
 
 export interface DateRange {
-  from?: Date;
-  to?: Date;
+  from?: Date | null;
+  to?: Date | null;
 }
 
-export interface BaseCalendarProps {
+export interface CalendarBaseProps {
   className?: string;
   minDate?: Date;
   maxDate?: Date;
   disabledDates?: (date: Date) => boolean;
   fromYear?: number;
   toYear?: number;
-  showOutsideDays?: boolean;
 }
 
-export interface SingleCalendarProps extends BaseCalendarProps {
+export interface SingleCalendarProps extends CalendarBaseProps {
   mode?: "single";
   selected?: Date | null;
   onSelect?: (date: Date | undefined) => void;
 }
 
-export interface RangeCalendarProps extends BaseCalendarProps {
+export interface RangeCalendarProps extends CalendarBaseProps {
   mode: "range";
   selected?: DateRange | null;
   onSelect?: (range: DateRange | undefined) => void;
 }
 
 export type CalendarProps = SingleCalendarProps | RangeCalendarProps;
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const WEEKDAY_NAMES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+function isSameDay(d1?: Date | null, d2?: Date | null): boolean {
+  if (!d1 || !d2) return false;
+  return (
+    d1.getFullYear() === d2.getFullYear() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getDate() === d2.getDate()
+  );
+}
+
+function isDateInRange(date: Date, range?: DateRange | null): boolean {
+  if (!range?.from || !range?.to) return false;
+  const start = new Date(
+    range.from.getFullYear(),
+    range.from.getMonth(),
+    range.from.getDate()
+  ).getTime();
+  const end = new Date(
+    range.to.getFullYear(),
+    range.to.getMonth(),
+    range.to.getDate()
+  ).getTime();
+  const current = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  ).getTime();
+
+  const min = Math.min(start, end);
+  const max = Math.max(start, end);
+
+  return current >= min && current <= max;
+}
 
 export function Calendar(props: CalendarProps) {
   const {
@@ -51,250 +88,300 @@ export function Calendar(props: CalendarProps) {
     maxDate,
     disabledDates,
     fromYear = 1970,
-    toYear = new Date().getFullYear() + 30,
-    showOutsideDays = true,
+    toYear = 2050,
   } = props;
 
-  const initialDate = useMemo(() => {
-    if (props.mode === "range" && props.selected?.from) {
-      return props.selected.from;
-    }
-    if (props.mode !== "range" && props.selected) {
-      return props.selected;
-    }
-    return new Date();
-  }, [props]);
-
-  const [currentYear, setCurrentYear] = useState<number>(
-    initialDate.getFullYear()
-  );
-  const [currentMonth, setCurrentMonth] = useState<number>(
-    initialDate.getMonth()
-  );
-  const [hoveredDate, setHoveredDate] = useState<Date | null>(null);
-
-  useEffect(() => {
-    if (props.mode === "single" && props.selected) {
-      setCurrentYear(props.selected.getFullYear());
-      setCurrentMonth(props.selected.getMonth());
-    } else if (props.mode === "range" && props.selected?.from) {
-      setCurrentYear(props.selected.from.getFullYear());
-      setCurrentMonth(props.selected.from.getMonth());
-    }
-  }, [props.selected, props.mode]);
-
-  const yearOptions: SelectOption[] = useMemo(() => {
-    const options: SelectOption[] = [];
-    for (let y = fromYear; y <= toYear; y++) {
-      options.push({ label: String(y), value: String(y) });
-    }
-    return options;
-  }, [fromYear, toYear]);
-
-  const monthOptions: SelectOption[] = useMemo(() => {
-    return MONTH_NAMES.map((name, index) => ({
-      label: name,
-      value: String(index),
-    }));
-  }, []);
-
-  const handlePrevMonth = () => {
-    if (currentMonth === 0) {
-      setCurrentMonth(11);
-      setCurrentYear((y) => y - 1);
-    } else {
-      setCurrentMonth((m) => m - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (currentMonth === 11) {
-      setCurrentMonth(0);
-      setCurrentYear((y) => y + 1);
-    } else {
-      setCurrentMonth((m) => m + 1);
-    }
-  };
-
-  const isDayDisabled = (date: Date): boolean => {
-    if (minDate && isBeforeDay(date, minDate)) return true;
-    if (maxDate && isAfterDay(date, maxDate)) return true;
-    if (disabledDates && disabledDates(date)) return true;
-    return false;
-  };
-
-  const handleDateClick = (date: Date) => {
-    if (isDayDisabled(date)) return;
-
+  // Determine initial view date
+  const initialDate = React.useMemo(() => {
     if (props.mode === "range") {
-      const { selected, onSelect } = props;
-      if (!selected?.from || (selected.from && selected.to)) {
-        onSelect?.({ from: date, to: undefined });
+      return props.selected?.from || new Date();
+    }
+    return props.selected || new Date();
+  }, [props.mode, props.selected]);
+
+  const [viewDate, setViewDate] = React.useState<Date>(() => new Date(initialDate));
+
+  React.useEffect(() => {
+    if (props.mode === "range" && props.selected?.from) {
+      setViewDate(new Date(props.selected.from));
+    } else if (props.mode !== "range" && props.selected) {
+      setViewDate(new Date(props.selected));
+    }
+  }, [props.mode, props.selected]);
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+
+  const prevMonth = () => {
+    setViewDate(new Date(year, month - 1, 1));
+  };
+
+  const nextMonth = () => {
+    setViewDate(new Date(year, month + 1, 1));
+  };
+
+  const handleYearSelect = (val: string | null) => {
+    if (val !== null && val !== undefined && val !== "") {
+      const newYear = parseInt(val, 10);
+      if (!isNaN(newYear)) {
+        setViewDate(new Date(newYear, month, 1));
+      }
+    }
+  };
+
+  const handleMonthSelect = (val: string | null) => {
+    if (val !== null && val !== undefined && val !== "") {
+      const newMonth = parseInt(val, 10);
+      if (!isNaN(newMonth)) {
+        setViewDate(new Date(year, newMonth, 1));
+      }
+    }
+  };
+
+  const jumpToToday = () => {
+    const now = new Date();
+    setViewDate(now);
+    if (props.mode === "single" || !props.mode) {
+      props.onSelect?.(now);
+    }
+  };
+
+  // Build grid days
+  const calendarCells = React.useMemo(() => {
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+
+    // Monday start: 0 = Mon, 6 = Sun
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = lastDay.getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const cells: Array<{
+      date: Date;
+      dayNum: number;
+      isCurrentMonth: boolean;
+      isDisabled: boolean;
+    }> = [];
+
+    // Previous month padding
+    for (let i = startOffset - 1; i >= 0; i--) {
+      const d = daysInPrevMonth - i;
+      const prevD = new Date(year, month - 1, d);
+      let disabled = false;
+      if (minDate && prevD < new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())) {
+        disabled = true;
+      }
+      if (maxDate && prevD > new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate())) {
+        disabled = true;
+      }
+      if (disabledDates && disabledDates(prevD)) {
+        disabled = true;
+      }
+      cells.push({
+        date: prevD,
+        dayNum: d,
+        isCurrentMonth: false,
+        isDisabled: disabled,
+      });
+    }
+
+    // Current month days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const currD = new Date(year, month, d);
+      let disabled = false;
+      if (minDate && currD < new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())) {
+        disabled = true;
+      }
+      if (maxDate && currD > new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate())) {
+        disabled = true;
+      }
+      if (disabledDates && disabledDates(currD)) {
+        disabled = true;
+      }
+      cells.push({
+        date: currD,
+        dayNum: d,
+        isCurrentMonth: true,
+        isDisabled: disabled,
+      });
+    }
+
+    // Next month padding
+    const remaining = (7 - (cells.length % 7)) % 7;
+    for (let d = 1; d <= remaining; d++) {
+      const nextD = new Date(year, month + 1, d);
+      let disabled = false;
+      if (minDate && nextD < new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())) {
+        disabled = true;
+      }
+      if (maxDate && nextD > new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate())) {
+        disabled = true;
+      }
+      if (disabledDates && disabledDates(nextD)) {
+        disabled = true;
+      }
+      cells.push({
+        date: nextD,
+        dayNum: d,
+        isCurrentMonth: false,
+        isDisabled: disabled,
+      });
+    }
+
+    return cells;
+  }, [year, month, minDate, maxDate, disabledDates]);
+
+  const today = React.useMemo(() => new Date(), []);
+
+  const handleCellClick = (cellDate: Date) => {
+    if (props.mode === "range") {
+      const currentRange = props.selected;
+      if (!currentRange?.from || (currentRange.from && currentRange.to)) {
+        // Start a new range
+        props.onSelect?.({ from: cellDate, to: null });
       } else {
-        if (isBeforeDay(date, selected.from)) {
-          onSelect?.({ from: date, to: selected.from });
+        // Complete the range
+        if (cellDate < currentRange.from) {
+          props.onSelect?.({ from: cellDate, to: currentRange.from });
         } else {
-          onSelect?.({ from: selected.from, to: date });
+          props.onSelect?.({ from: currentRange.from, to: cellDate });
         }
       }
     } else {
-      const { selected, onSelect } = props;
-      if (selected && isSameDay(selected, date)) {
-        onSelect?.(undefined);
-      } else {
-        onSelect?.(date);
-      }
+      props.onSelect?.(cellDate);
     }
   };
 
-  const days = useMemo(
-    () => generateCalendarDays(currentYear, currentMonth),
-    [currentYear, currentMonth]
-  );
+  const monthOptions: SelectOption[] = React.useMemo(() => {
+    return MONTH_NAMES.map((mName, idx) => ({
+      label: mName,
+      value: String(idx),
+    }));
+  }, []);
+
+  const yearOptions: SelectOption[] = React.useMemo(() => {
+    const list: SelectOption[] = [];
+    for (let y = fromYear; y <= toYear; y++) {
+      list.push({ label: String(y), value: String(y) });
+    }
+    return list;
+  }, [fromYear, toYear]);
 
   return (
-    <div
-      data-slot="calendar"
-      className={cn(
-        "p-4 bg-card text-foreground select-none w-[320px] max-w-full rounded-2xl",
-        className
-      )}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-1 mb-4">
-        <Button
+    <div className={cn("w-[308px] select-none p-3 bg-popover rounded-2xl", className)}>
+      {/* Header with Month/Year selectors & Navigation buttons */}
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border/60">
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Previous month"
-          onClick={handlePrevMonth}
-          className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+          onClick={prevMonth}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+          aria-label="Previous Month"
         >
           <ChevronLeft className="h-4 w-4" />
-        </Button>
+        </button>
 
-        <div className="flex items-center gap-1.5 flex-1 justify-center">
-          <div className="w-28 shrink-0">
+        <div className="flex items-center gap-1.5 flex-1 justify-center min-w-0">
+          <div className="w-[108px] shrink-0">
             <Select
               mode="single"
               options={monthOptions}
-              value={String(currentMonth)}
-              onValueChange={(val) => {
-                if (val !== null) setCurrentMonth(Number(val));
-              }}
+              value={String(month)}
+              onValueChange={handleMonthSelect}
               placeholder="Month"
-              className="h-8 min-h-8 px-2 py-1 text-xs font-medium"
+              listMaxHeight="max-h-52"
+              className="h-7 min-h-7 px-2 py-0 text-xs font-semibold rounded-lg bg-secondary/40 border-border/40 hover:bg-muted"
             />
           </div>
-          <div className="w-20 shrink-0">
+
+          <div className="w-[78px] shrink-0">
             <Select
               mode="single"
               options={yearOptions}
-              value={String(currentYear)}
-              onValueChange={(val) => {
-                if (val !== null) setCurrentYear(Number(val));
-              }}
+              value={String(year)}
+              onValueChange={handleYearSelect}
               placeholder="Year"
-              className="h-8 min-h-8 px-2 py-1 text-xs font-medium"
+              listMaxHeight="max-h-52"
+              className="h-7 min-h-7 px-2 py-0 text-xs font-semibold font-mono rounded-lg bg-secondary/40 border-border/40 hover:bg-muted"
             />
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Next month"
-          onClick={handleNextMonth}
-          className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={jumpToToday}
+            className="flex h-7 px-1.5 items-center justify-center rounded-lg text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={nextMonth}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+            aria-label="Next Month"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      {/* Weekday Labels */}
-      <div className="grid grid-cols-7 mb-2 text-center">
-        {DAY_NAMES.map((day) => (
+      {/* Weekday headers */}
+      <div className="grid grid-cols-7 gap-1 text-center mb-1">
+        {WEEKDAY_NAMES.map((d) => (
           <div
-            key={day}
-            className="text-xs font-semibold text-muted-foreground py-1 h-7 flex items-center justify-center"
+            key={d}
+            className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 py-1"
           >
-            {day}
+            {d}
           </div>
         ))}
       </div>
 
-      {/* Days Grid */}
-      <div
-        className="grid grid-cols-7 gap-y-1"
-        onMouseLeave={() => setHoveredDate(null)}
-      >
-        {days.map((item, index) => {
-          const { date, isCurrentMonth, isToday } = item;
-          const disabled = isDayDisabled(date);
-
-          if (!isCurrentMonth && !showOutsideDays) {
-            return <div key={index} className="h-8 w-8" />;
-          }
+      {/* Day Cells Grid */}
+      <div className="grid grid-cols-7 gap-1">
+        {calendarCells.map((cell, idx) => {
+          const isToday = isSameDay(cell.date, today);
 
           let isSelected = false;
+          let isInRange = false;
           let isRangeStart = false;
           let isRangeEnd = false;
-          let isInRange = false;
 
           if (props.mode === "range") {
-            const { from, to } = props.selected || {};
-            isRangeStart = !!from && isSameDay(date, from);
-            isRangeEnd = !!to && isSameDay(date, to);
-
-            if (from && to) {
-              isInRange = isDateInRange(date, from, to);
-            } else if (from && !to && hoveredDate) {
-              isInRange = isDateInRange(date, from, hoveredDate);
-              if (isSameDay(date, hoveredDate) && !isSameDay(date, from)) {
-                if (isBeforeDay(hoveredDate, from)) {
-                  isRangeStart = true;
-                } else {
-                  isRangeEnd = true;
-                }
-              }
-            }
+            const range = props.selected;
+            isRangeStart = Boolean(range?.from && isSameDay(cell.date, range.from));
+            isRangeEnd = Boolean(range?.to && isSameDay(cell.date, range.to));
             isSelected = isRangeStart || isRangeEnd;
+            isInRange = Boolean(isDateInRange(cell.date, range));
           } else {
-            isSelected = !!props.selected && isSameDay(date, props.selected);
+            isSelected = Boolean(props.selected && isSameDay(cell.date, props.selected));
           }
 
           return (
-            <div
-              key={index}
+            <button
+              key={idx}
+              type="button"
+              disabled={cell.isDisabled}
+              onClick={() => handleCellClick(cell.date)}
               className={cn(
-                "relative flex items-center justify-center p-0",
-                isInRange && "bg-primary/10",
-                isRangeStart && "rounded-l-lg bg-primary/10",
-                isRangeEnd && "rounded-r-lg bg-primary/10",
-                isSelected && !isInRange && "bg-transparent"
+                "flex h-7 w-full items-center justify-center text-xs transition-all cursor-pointer font-medium",
+                isSelected
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs rounded-lg scale-105 z-10"
+                  : isInRange
+                  ? "bg-primary/15 text-primary rounded-none"
+                  : isToday
+                  ? "border border-primary/50 text-primary font-bold rounded-lg hover:bg-primary/10"
+                  : cell.isCurrentMonth
+                  ? "text-foreground hover:bg-muted rounded-lg"
+                  : "text-muted-foreground/35 hover:bg-muted/50 rounded-lg",
+                isRangeStart && "rounded-l-lg",
+                isRangeEnd && "rounded-r-lg",
+                cell.isDisabled &&
+                  "opacity-25 pointer-events-none cursor-not-allowed hover:bg-transparent"
               )}
             >
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => handleDateClick(date)}
-                onMouseEnter={() => setHoveredDate(date)}
-                className={cn(
-                  "h-8 w-8 text-xs font-medium transition-colors flex items-center justify-center rounded-lg cursor-pointer",
-                  !isCurrentMonth && "text-muted-foreground/40",
-                  isCurrentMonth && !isSelected && !isInRange && "text-foreground hover:bg-muted",
-                  isToday && !isSelected && "border border-primary font-bold text-primary",
-                  isInRange && !isSelected && "text-foreground rounded-none",
-                  isSelected && "bg-primary text-primary-foreground font-semibold hover:bg-primary/90 shadow-xs",
-                  disabled && "opacity-30 cursor-not-allowed hover:bg-transparent text-muted-foreground"
-                )}
-                aria-label={date.toDateString()}
-                aria-selected={isSelected || isInRange}
-              >
-                {date.getDate()}
-              </button>
-            </div>
+              {cell.dayNum}
+            </button>
           );
         })}
       </div>

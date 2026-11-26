@@ -4,6 +4,7 @@ import { SwapRequest } from '../models/SwapRequest.js';
 import { Membership } from '../models/Membership.js';
 import { Team } from '../models/Team.js';
 import { Organization } from '../models/Organization.js';
+import { ShiftType } from '../models/ShiftType.js';
 
 export const getDailyStaffingCoverage = async (
   req: Request,
@@ -37,13 +38,20 @@ export const getDailyStaffingCoverage = async (
     const dayEnd = new Date(targetDate);
     dayEnd.setUTCHours(23, 59, 59, 999);
 
-    const assignments = await Assignment.find({
-      teamId: team._id,
-      date: { $gte: dayStart, $lte: dayEnd },
-      status: 'ASSIGNED',
-    })
-      .populate('employeeId', 'name email avatar roles')
-      .populate('shiftTypeId', 'name shortCode startTime endTime isOvernight durationHours colorBg colorText');
+    const [assignments, shiftTypes] = await Promise.all([
+      Assignment.find({
+        teamId: team._id,
+        date: { $gte: dayStart, $lte: dayEnd },
+        status: 'ASSIGNED',
+      })
+        .populate('employeeId', 'name email avatar roles')
+        .populate('shiftTypeId', 'name shortCode startTime endTime isOvernight durationHours colorBg colorText'),
+      ShiftType.find({
+        organizationId: team.organizationId,
+        active: true,
+        $or: [{ teamId: team._id }, { teamId: { $exists: false } }, { teamId: null }],
+      }).sort({ startTime: 1 }),
+    ]);
 
     const buckets = {
       morning: [] as any[],
@@ -106,6 +114,33 @@ export const getDailyStaffingCoverage = async (
       coverageSummary.evening.shortage === 0 &&
       coverageSummary.night.shortage === 0;
 
+    const coverage = shiftTypes.map((st) => {
+      let count = 0;
+      let target = 2;
+      const hour = parseInt(st.startTime.split(':')[0], 10);
+      if (st.isOvernight || hour >= 19 || hour < 5) {
+        count = buckets.night.length;
+        target = targetRatios.night ?? 1;
+      } else if (hour >= 12 && hour < 19) {
+        count = buckets.evening.length;
+        target = targetRatios.evening ?? 2;
+      } else {
+        count = buckets.morning.length;
+        target = targetRatios.morning ?? 2;
+      }
+
+      return {
+        shiftTypeId: st._id.toString(),
+        shiftName: st.name,
+        shortCode: st.shortCode,
+        colorBg: st.colorBg,
+        colorText: st.colorText,
+        assignedCount: count,
+        targetCount: target,
+        isUnderstaffed: count < target,
+      };
+    });
+
     res.json({
       date: dayStart.toISOString().split('T')[0],
       team: {
@@ -114,6 +149,7 @@ export const getDailyStaffingCoverage = async (
       },
       isFullyStaffed,
       coverageSummary,
+      coverage,
     });
   } catch (error) {
     next(error);
@@ -157,6 +193,12 @@ export const getPendingSupervisorActions = async (
         pendingSwaps: pendingSwaps.length,
         totalActionsRequired: pendingMembers.length + pendingSwaps.length,
       },
+      stats: {
+        pendingMembers: pendingMembers.length,
+        pendingSwaps: pendingSwaps.length,
+      },
+      pendingMembersCount: pendingMembers.length,
+      pendingSwapsCount: pendingSwaps.length,
       pendingMembers,
       pendingSwaps,
     });

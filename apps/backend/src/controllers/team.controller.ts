@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { Team } from '../models/Team.js';
 import { Membership } from '../models/Membership.js';
 import { Organization } from '../models/Organization.js';
+import { User } from '../models/User.js';
+import { Notification } from '../models/Notification.js';
+import { ShiftType } from '../models/ShiftType.js';
+import { DEFAULT_CLINICAL_SHIFTS } from './shift-type.controller.js';
 
 // Unambiguous 6-char code character set (omits 0, O, 1, I)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -105,6 +109,28 @@ export const createTeam = async (
       status: 'ACTIVE',
     });
 
+    if (!req.user.roles?.includes('SUPERVISOR')) {
+      await User.findByIdAndUpdate(req.user._id, {
+        $addToSet: { roles: 'SUPERVISOR' },
+      });
+    }
+
+    // Seed default standard clinical shift templates for the new ward
+    try {
+      await Promise.all(
+        DEFAULT_CLINICAL_SHIFTS.map((s) =>
+          ShiftType.create({
+            ...s,
+            organizationId,
+            teamId: team._id,
+            active: true,
+          })
+        )
+      );
+    } catch (shiftErr) {
+      console.error('Failed to seed default shift templates:', shiftErr);
+    }
+
     res.status(201).json({
       success: true,
       message: 'Ward team created successfully',
@@ -182,6 +208,36 @@ export const joinTeam = async (
       roles: ['STAFF'],
       status: 'PENDING',
     });
+
+    // Notify ward supervisors/admins about the new join request
+    try {
+      const supervisors = await Membership.find({
+        teamId: team._id,
+        status: 'ACTIVE',
+        $or: [
+          { role: { $in: ['ADMIN', 'SUPERVISOR'] } },
+          { roles: { $in: ['SUPERVISOR', 'TEAM_ADMIN', 'ORG_ADMIN'] } },
+        ],
+      });
+
+      for (const sup of supervisors) {
+        await Notification.create({
+          userId: sup.userId,
+          organizationId: team.organizationId,
+          type: 'INVITATION',
+          title: 'New Ward Join Request',
+          message: `${req.user.name || 'A staff member'} requested to join ${team.name} using code ${cleanCode}.`,
+          data: {
+            teamId: team._id,
+            membershipId: membership._id,
+            applicantId: req.user._id,
+            applicantName: req.user.name,
+          },
+        });
+      }
+    } catch (notifErr) {
+      console.error('Failed to notify supervisors of join request:', notifErr);
+    }
 
     res.status(201).json({
       success: true,
@@ -342,7 +398,28 @@ export const updateMemberStatus = async (
 
     await membership.save();
 
+    try {
+      await Notification.create({
+        userId: membership.userId,
+        organizationId: membership.organizationId,
+        type: 'SYSTEM',
+        title: status === 'ACTIVE' ? 'Ward Join Request Approved' : 'Ward Join Request Rejected',
+        message:
+          status === 'ACTIVE'
+            ? 'Your request to join the ward has been approved! You can now view and access the roster.'
+            : 'Your request to join the ward was rejected by the supervisor.',
+        data: {
+          teamId: membership.teamId,
+          membershipId: membership._id,
+          status: membership.status,
+        },
+      });
+    } catch (notifErr) {
+      console.error('Failed to create member decision notification:', notifErr);
+    }
+
     res.json({
+      success: true,
       message: `Member status updated to ${membership.status}`,
       membership,
     });

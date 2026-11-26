@@ -4,6 +4,7 @@ import {
   createShiftType,
   updateShiftType,
   deleteShiftType,
+  seedDefaultShiftTypes,
   createShiftTypeSchema,
   updateShiftTypeSchema,
 } from '../controllers/shift-type.controller.js';
@@ -16,6 +17,7 @@ router.use(requireAuth);
 
 router.get('/', getShiftTypes);
 router.post('/', validateBody(createShiftTypeSchema), createShiftType);
+router.post('/seed-defaults', seedDefaultShiftTypes);
 router.put('/:id', validateBody(updateShiftTypeSchema), updateShiftType);
 router.delete('/:id', deleteShiftType);
 

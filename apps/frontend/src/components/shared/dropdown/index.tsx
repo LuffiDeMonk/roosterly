@@ -10,14 +10,36 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuPortal,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
 } from "@/components/ui/dropdown-menu";
+
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+};
 import { Button, type ButtonProps } from "@/components/shared/button";
 import { Avatar, type AvatarProps } from "@/components/shared/avatar";
 import { cn } from "@/lib/utils";
@@ -281,6 +303,26 @@ export function Dropdown({
       <DropdownMenuContent
         side={side}
         align={align}
+        onPointerDownOutside={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (
+            target?.closest?.(
+              '[data-slot^="combobox"], [data-slot^="calendar"], [data-floating-ui-portal], [data-base-ui-portal]'
+            )
+          ) {
+            e.preventDefault();
+          }
+        }}
+        onInteractOutside={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (
+            target?.closest?.(
+              '[data-slot^="combobox"], [data-slot^="calendar"], [data-floating-ui-portal], [data-base-ui-portal]'
+            )
+          ) {
+            e.preventDefault();
+          }
+        }}
         className={cn(
           "min-w-44 rounded-2xl border border-border bg-popover/95 text-popover-foreground p-1.5 shadow-xl backdrop-blur-xl",
           overlayClassName

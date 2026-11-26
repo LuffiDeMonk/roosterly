@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { AppHeader } from './app-header';
+import { AppFooter } from './app-footer';
 import { useAuth } from '@/context/auth-context';
 import { useTeam } from '@/context/team-context';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Button, Card, CardContent } from '@/components/shared';
 import { JoinTeamDialog } from './join-team-dialog';
 import { CreateTeamDialog } from './create-team-dialog';
 import { Hospital, Plus, UserPlus } from 'lucide-react';
@@ -59,6 +59,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       <main className="flex-1 pb-12">
         {children}
       </main>
+
+      <AppFooter />
 
       <JoinTeamDialog open={showJoin} onOpenChange={setShowJoin} />
       <CreateTeamDialog open={showCreate} onOpenChange={setShowCreate} />

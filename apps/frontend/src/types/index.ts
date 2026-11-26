@@ -52,10 +52,11 @@ export interface Membership {
   _id: string;
   userId: string;
   orgId: string;
-  teamId: string;
+  teamId: string | { _id: string; name: string; code?: string };
   teamName?: string;
   teamCode?: string;
   role: MembershipRole;
+  roles?: string[];
   status: MembershipStatus;
   user?: Partial<User>;
 }
@@ -143,4 +144,96 @@ export interface CoverageSlot {
 export interface DayCoverage {
   date: string; // YYYY-MM-DD
   slots: CoverageSlot[];
+}
+
+export type LeaveType =
+  | 'ANNUAL'
+  | 'SICK'
+  | 'CASUAL'
+  | 'MATERNITY'
+  | 'PATERNITY'
+  | 'UNPAID'
+  | 'OTHER';
+
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface LeaveRequest {
+  _id: string;
+  organizationId: string;
+  employeeId: string | Partial<User>;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  totalDays: number;
+  reason: string;
+  status: LeaveStatus;
+  reviewedBy?: string | Partial<User>;
+  reviewedAt?: string;
+  reviewNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Availability {
+  _id?: string;
+  employeeId: string;
+  unavailableDates: string[];
+  preferredWorkingDays: number[];
+  avoidWorkingDays: number[];
+  preferredShiftTypeIds: string[] | Partial<ShiftType>[];
+  avoidShiftTypeIds: string[] | Partial<ShiftType>[];
+  maxHoursPerWeek?: number;
+  notes?: string;
+}
+
+export type ConflictSeverity = 'ERROR' | 'WARNING' | 'INFO';
+
+export type ConflictType =
+  | 'DOUBLE_BOOKING'
+  | 'INSUFFICIENT_REST'
+  | 'CONSECUTIVE_NIGHTS'
+  | 'CONSECUTIVE_DAYS'
+  | 'ON_LEAVE'
+  | 'AVOID_PREFERENCE';
+
+export interface ShiftConflict {
+  id: string;
+  type: ConflictType;
+  severity: ConflictSeverity;
+  employeeId: string;
+  employeeName?: string;
+  date: string;
+  shiftTypeId?: string;
+  message: string;
+  metadata?: Record<string, any>;
+}
+
+export type NotificationType =
+  | 'INVITATION'
+  | 'ROSTER_PUBLISHED'
+  | 'ROSTER_UPDATED'
+  | 'ASSIGNMENT_CREATED'
+  | 'SWAP_REQUESTED'
+  | 'SWAP_ACCEPTED'
+  | 'SWAP_APPROVED'
+  | 'SWAP_REJECTED'
+  | 'LEAVE_REQUESTED'
+  | 'LEAVE_APPROVED'
+  | 'LEAVE_REJECTED'
+  | 'LEAVE_DECISION'
+  | 'UPCOMING_SHIFT'
+  | 'SYSTEM';
+
+export interface AppNotification {
+  _id: string;
+  userId: string;
+  organizationId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  data?: Record<string, any>;
+  isRead: boolean;
+  readAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -2,25 +2,18 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
+  Modal,
+  Button,
+  Input,
   Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
+  toast,
+} from '@/components/shared';
 import { useTeam } from '@/context/team-context';
-import { toast } from '@/components/ui/sonner';
 import { createTeamSchema, type CreateTeamFormValues } from '@/schemas/team';
 
 interface CreateTeamDialogProps {
@@ -51,74 +44,79 @@ export const CreateTeamDialog: React.FC<CreateTeamDialogProps> = ({ open, onOpen
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <DialogHeader>
-              <DialogTitle>Create Ward or Shift Team</DialogTitle>
-              <DialogDescription>
-                Set up a new clinical ward, nursing unit, or department with its own shift schedule.
-              </DialogDescription>
-            </DialogHeader>
+    <Modal
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title="Create Ward or Shift Team"
+      description="Set up a new clinical ward, nursing unit, or department with its own shift schedule."
+      width={480}
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onOpenChange(false)}
+            disabled={form.formState.isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="create-team-form"
+            loading={form.formState.isSubmitting}
+            disabled={!form.formState.isValid}
+          >
+            Create Ward
+          </Button>
+        </div>
+      }
+    >
+      <Form {...form}>
+        <form
+          id="create-team-form"
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-4 py-1"
+        >
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Ward / Unit Name</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="e.g. Ward 4B – Acute Medicine"
+                    autoFocus
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-            <div className="py-4 space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Ward / Unit Name</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g. Ward 4B – Acute Medicine"
-                        autoFocus
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="department"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Department (Optional)</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g. Internal Medicine / ICU"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={form.formState.isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                loading={form.formState.isSubmitting}
-                disabled={!form.formState.isValid}
-              >
-                Create Ward
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+          <FormField
+            control={form.control}
+            name="department"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  Department <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="e.g. Internal Medicine / ICU"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </form>
+      </Form>
+    </Modal>
   );
 };
+
+export const CreateTeamModal = CreateTeamDialog;

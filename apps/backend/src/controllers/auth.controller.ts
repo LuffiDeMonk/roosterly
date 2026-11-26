@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { Organization } from '../models/Organization.js';
 import { Team } from '../models/Team.js';
 import { Membership } from '../models/Membership.js';
+import { Notification } from '../models/Notification.js';
 import { generateToken } from '../middleware/auth.js';
 
 export const registerSchema = z.object({
@@ -117,6 +118,7 @@ export const register = async (
       if (team) {
         const existingMembersCount = await Membership.countDocuments({ teamId: team._id });
         const isFirst = existingMembersCount === 0;
+        const requiresApproval = team.settings?.requireSupervisorApproval !== false;
 
         assignedMembership = await Membership.create({
           userId: user._id,
@@ -124,8 +126,39 @@ export const register = async (
           teamId: team._id,
           role: isFirst ? 'ADMIN' : (userRole === 'SUPERVISOR' ? 'SUPERVISOR' : 'MEMBER'),
           roles: isFirst ? ['TEAM_ADMIN', 'SUPERVISOR'] : (userRole === 'SUPERVISOR' ? ['SUPERVISOR'] : ['STAFF']),
-          status: isFirst ? 'ACTIVE' : (team.settings?.requireSupervisorApproval ? 'PENDING' : 'ACTIVE'),
+          status: isFirst ? 'ACTIVE' : (requiresApproval ? 'PENDING' : 'ACTIVE'),
         });
+
+        if (!isFirst && requiresApproval) {
+          try {
+            const supervisors = await Membership.find({
+              teamId: team._id,
+              status: 'ACTIVE',
+              $or: [
+                { role: { $in: ['ADMIN', 'SUPERVISOR'] } },
+                { roles: { $in: ['SUPERVISOR', 'TEAM_ADMIN', 'ORG_ADMIN'] } },
+              ],
+            });
+
+            for (const sup of supervisors) {
+              await Notification.create({
+                userId: sup.userId,
+                organizationId: team.organizationId,
+                type: 'INVITATION',
+                title: 'New Ward Join Request',
+                message: `${user.name} requested to join ${team.name} using code ${cleanCode}.`,
+                data: {
+                  teamId: team._id,
+                  membershipId: assignedMembership._id,
+                  applicantId: user._id,
+                  applicantName: user.name,
+                },
+              });
+            }
+          } catch (notifErr) {
+            console.error('Failed to notify supervisors of join request during registration:', notifErr);
+          }
+        }
       }
     } else if (orgTargetName) {
       // Creator creating new organization + first clinical ward

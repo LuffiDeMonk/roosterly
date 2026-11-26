@@ -2,22 +2,32 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/context/auth-context';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+  Button,
+  Input,
   Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
-import { toast } from '@/components/ui/sonner';
-import { Sparkles, ShieldCheck, UserCheck } from 'lucide-react';
+  toast,
+} from '@/components/shared';
+import { Sparkles } from 'lucide-react';
 import { loginSchema, type LoginFormValues } from '@/schemas/auth';
 
+import { requireGuest } from '@/lib/auth-guard';
+
 export const Route = createFileRoute('/login')({
+  beforeLoad: () => {
+    requireGuest();
+  },
   component: LoginPage,
 });
 
@@ -37,15 +47,11 @@ function LoginPage() {
     const res = await login(values.email, values.password);
     if (res.success) {
       toast.success('Welcome back to Roosterly!');
-      navigate({ to: '/roster' });
+      const returnUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('redirect') : null;
+      navigate({ to: returnUrl || '/roster' });
     } else {
       toast.error(res.message || 'Login failed. Please check your credentials.');
     }
-  };
-
-  const fillDemoAccount = (demoEmail: string) => {
-    form.setValue('email', demoEmail, { shouldValidate: true });
-    form.setValue('password', 'Password123!', { shouldValidate: true });
   };
 
   return (
@@ -101,35 +107,6 @@ function LoginPage() {
                   </FormItem>
                 )}
               />
-
-              {/* Quick Demo Fill Buttons */}
-              <div className="pt-2">
-                <span className="text-[11px] font-medium text-muted-foreground block mb-2">
-                  Quick Demo Accounts (Local / Seeded):
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs gap-1.5 justify-start px-2 font-normal"
-                    onClick={() => fillDemoAccount('supervisor@roosterly.health')}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    Supervisor
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs gap-1.5 justify-start px-2 font-normal"
-                    onClick={() => fillDemoAccount('nurse.sarah@roosterly.health')}
-                  >
-                    <UserCheck className="h-3.5 w-3.5 text-blue-600" />
-                    Staff Nurse
-                  </Button>
-                </div>
-              </div>
             </CardContent>
 
             <CardFooter className="flex flex-col gap-3 pt-2">

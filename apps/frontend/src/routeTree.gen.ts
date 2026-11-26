@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InchargeRouteImport } from './routes/incharge'
+import { Route as LeavesRouteImport } from './routes/leaves'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RosterRouteImport } from './routes/roster'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const InchargeRoute = InchargeRouteImport.update({
   id: '/incharge',
   path: '/incharge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeavesRoute = LeavesRouteImport.update({
+  id: '/leaves',
+  path: '/leaves',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -56,6 +62,7 @@ const TeamRoute = TeamRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/incharge': typeof InchargeRoute
+  '/leaves': typeof LeavesRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/incharge': typeof InchargeRoute
+  '/leaves': typeof LeavesRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/incharge': typeof InchargeRoute
+  '/leaves': typeof LeavesRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
@@ -84,14 +93,29 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/incharge' | '/login' | '/register' | '/roster' | '/swaps' | '/team'
+    | '/'
+    | '/incharge'
+    | '/leaves'
+    | '/login'
+    | '/register'
+    | '/roster'
+    | '/swaps'
+    | '/team'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/incharge' | '/login' | '/register' | '/roster' | '/swaps' | '/team'
+    | '/'
+    | '/incharge'
+    | '/leaves'
+    | '/login'
+    | '/register'
+    | '/roster'
+    | '/swaps'
+    | '/team'
   id:
     | '__root__'
     | '/'
     | '/incharge'
+    | '/leaves'
     | '/login'
     | '/register'
     | '/roster'
@@ -102,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InchargeRoute: typeof InchargeRoute
+  LeavesRoute: typeof LeavesRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   RosterRoute: typeof RosterRoute
@@ -123,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/incharge'
       fullPath: '/incharge'
       preLoaderRoute: typeof InchargeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaves': {
+      id: '/leaves'
+      path: '/leaves'
+      fullPath: '/leaves'
+      preLoaderRoute: typeof LeavesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -166,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InchargeRoute: InchargeRoute,
+  LeavesRoute: LeavesRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   RosterRoute: RosterRoute,

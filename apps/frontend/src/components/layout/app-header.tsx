@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { TeamSwitcher } from './team-switcher';
 import { UserNav } from './user-nav';
+import { NotificationBell } from './notification-bell';
+import { ThemeToggle } from './theme-toggle';
 import { useAuth } from '@/context/auth-context';
 import { useTeam } from '@/context/team-context';
-import { Calendar, Repeat, ShieldAlert, Users, Sparkles } from 'lucide-react';
+import { Sparkles, Menu, X } from 'lucide-react';
+import { Button } from '@/components/shared';
 import { cn } from '@/lib/utils';
 
 export const AppHeader: React.FC = () => {
@@ -12,90 +14,150 @@ export const AppHeader: React.FC = () => {
   const { isSupervisor } = useTeam();
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [currentPath]);
+
+  // Close mobile menu on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Prevent background scrolling when mobile menu is open
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMobileMenuOpen]);
+
+  // Standard nav items without icons
   const navItems = [
-    { label: 'Weekly Roster', href: '/roster', icon: Calendar },
-    { label: 'Shift Swaps', href: '/swaps', icon: Repeat },
-    ...(isSupervisor ? [{ label: 'In-Charge Oversight', href: '/incharge', icon: ShieldAlert }] : []),
-    { label: 'Ward Staff', href: '/team', icon: Users },
+    { label: 'Weekly Roster', href: '/roster' },
+    { label: 'Shift Swaps', href: '/swaps' },
+    { label: 'Leave & Availability', href: '/leaves' },
+    ...(isSupervisor ? [{ label: 'In-Charge Oversight', href: '/incharge' }] : []),
+    { label: 'Ward Staff', href: '/team' },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-md transition-all">
-      <div className="container mx-auto flex h-14 items-center justify-between px-4 sm:px-6">
-        {/* Left: Brand & Ward Switcher */}
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight text-foreground hover:opacity-90">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Sparkles className="h-4 w-4" />
+    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60 transition-all">
+      <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Left: Brand Logo */}
+        <div className="flex items-center gap-3">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 font-semibold text-sm tracking-tight text-foreground transition-opacity hover:opacity-90"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+              <Sparkles className="h-4.5 w-4.5" />
             </div>
-            <span className="font-bold text-base bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text">
+            <span className="font-bold text-base tracking-tight bg-gradient-to-r from-foreground via-foreground to-foreground/75 bg-clip-text">
               Roosterly
             </span>
           </Link>
-
-          {isAuthenticated && (
-            <div className="hidden sm:block">
-              <TeamSwitcher />
-            </div>
-          )}
         </div>
 
-        {/* Center: Main Nav Links (Desktop) */}
+        {/* Center: Standard Navigation Links (Desktop, no icons) */}
         {isAuthenticated && (
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5" aria-label="Main Navigation">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const isActive = currentPath === item.href || currentPath.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
                   to={item.href}
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
+                    'px-3.5 py-2 rounded-lg text-sm font-medium transition-all duration-150 select-none',
                     isActive
-                      ? 'bg-muted text-foreground font-semibold shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                      ? 'bg-secondary text-foreground font-semibold shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                   )}
                 >
-                  <Icon className={cn('h-3.5 w-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                  <span>{item.label}</span>
+                  {item.label}
                 </Link>
               );
             })}
           </nav>
         )}
 
-        {/* Right: User Profile & Actions */}
-        <div className="flex items-center gap-3">
+        {/* Right: Actions & User Navigation */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
+          <NotificationBell />
           <UserNav />
+
+          {/* Mobile Menu Hamburger Button */}
+          {isAuthenticated && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="md:hidden text-muted-foreground hover:text-foreground"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isMobileMenuOpen}
+            >
+              {isMobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Mobile Ward Switcher & Navigation bar */}
-      {isAuthenticated && (
-        <div className="border-t border-border/40 sm:hidden px-4 py-2 flex items-center justify-between bg-muted/20">
-          <TeamSwitcher />
-          <div className="flex items-center gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentPath === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  title={item.label}
-                  className={cn(
-                    'p-2 rounded-lg text-xs font-medium transition-colors',
-                    isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </Link>
-              );
-            })}
+      {/* Mobile Navigation Dropdown Panel & Backdrop */}
+      {isAuthenticated && isMobileMenuOpen && (
+        <>
+          {/* Overlay backdrop */}
+          <div
+            className="fixed inset-0 top-16 z-30 bg-black/40 backdrop-blur-xs md:hidden animate-in fade-in-0 duration-200"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+
+          {/* Slide-down mobile panel */}
+          <div className="fixed inset-x-0 top-16 z-40 md:hidden border-b border-border/80 bg-background/95 backdrop-blur-2xl px-4 py-4 shadow-2xl animate-in slide-in-from-top-2 fade-in-0 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+            {/* Nav links (standard clean text links, no icons) */}
+            <nav className="space-y-1" aria-label="Mobile Navigation">
+              {navItems.map((item) => {
+                const isActive = currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={cn(
+                      'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary/10 text-primary font-semibold dark:bg-primary/15'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <span className="h-2 w-2 rounded-full bg-primary" />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
-        </div>
+        </>
       )}
     </header>
   );

@@ -5,6 +5,9 @@ import shiftTypeRoutes from './shift-type.routes.js';
 import rosterRoutes from './roster.routes.js';
 import swapRoutes from './swap.routes.js';
 import inchargeRoutes from './incharge.routes.js';
+import leaveRoutes from './leave.routes.js';
+import availabilityRoutes from './availability.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 const router = Router();
 
@@ -34,5 +37,8 @@ router.use('/shift-types', shiftTypeRoutes);
 router.use('/rosters', rosterRoutes);
 router.use('/swaps', swapRoutes);
 router.use('/incharge', inchargeRoutes);
+router.use('/leaves', leaveRoutes);
+router.use('/availability', availabilityRoutes);
+router.use('/notifications', notificationRoutes);
 
 export default router;

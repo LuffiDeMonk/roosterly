@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/api/axios';
 import type { Membership } from '@/types';
-import { toast } from '@/components/ui/sonner';
+import { toast } from '@/components/shared';
 
 export function useTeamMembersQuery(teamId?: string) {
   return useQuery<Membership[]>({
@@ -30,7 +30,7 @@ export function useUpdateMemberStatusMutation(teamId?: string) {
       return { data: res.data, status };
     },
     onSuccess: ({ data, status }) => {
-      if (data?.success) {
+      if (data?.success || data?.membership) {
         toast.success(
           status === 'ACTIVE'
             ? 'Member approved into ward team!'

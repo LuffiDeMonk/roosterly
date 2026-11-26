@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
-import { buttonVariants } from '@/components/ui/button'
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  buttonVariants,
+} from '@/components/shared'
 import { FileQuestion, Home } from 'lucide-react'
 
 export function NotFound() {

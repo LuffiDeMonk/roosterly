@@ -23,15 +23,16 @@ export const DropdownMenuSubTrigger = forwardRef<
 >(({ className, inset, children, ...props }, ref) => (
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
+    data-slot="dropdown-sub-trigger"
     className={cn(
-      "flex cursor-default select-none items-center rounded-lg px-2.5 py-1.5 text-sm outline-none focus:bg-muted data-[state=open]:bg-muted",
+      "flex cursor-default select-none items-center rounded-xl px-2.5 py-1.5 text-sm font-medium outline-none focus:bg-primary focus:text-white data-[state=open]:bg-primary data-[state=open]:text-white transition-colors",
       inset && "pl-8",
       className
     )}
     {...props}
   >
     {children}
-    <ChevronRight className="ml-auto h-4 w-4" />
+    <ChevronRight className="ml-auto size-4" />
   </DropdownMenuPrimitive.SubTrigger>
 ));
 DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName;
@@ -42,8 +43,9 @@ export const DropdownMenuSubContent = forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
+    data-slot="dropdown-sub-content"
     className={cn(
-      "z-50 min-w-[8rem] overflow-hidden rounded-xl border border-black/5 bg-background p-1 text-foreground shadow-lg backdrop-blur-md dark:border-white/10 duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+      "z-50 min-w-[9rem] overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-card/90 dark:bg-zinc-900/90 p-1.5 text-foreground shadow-[0_16px_40px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)] backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
       className
     )}
     {...props}
@@ -59,8 +61,9 @@ export const DropdownMenuContent = forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      data-slot="dropdown-content"
       className={cn(
-        "z-50 min-w-[10rem] overflow-hidden rounded-xl border border-black/5 bg-background/95 p-1 text-foreground shadow-lg backdrop-blur-md dark:border-white/10 duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "z-50 min-w-[11rem] overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-card/90 dark:bg-zinc-900/90 p-1.5 text-foreground shadow-[0_16px_40px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)] backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
       {...props}
@@ -78,9 +81,10 @@ export const DropdownMenuItem = forwardRef<
 >(({ className, inset, danger, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
+    data-slot="dropdown-item"
     className={cn(
-      "relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none transition-colors focus:bg-muted focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
-      danger && "text-destructive focus:bg-destructive/10 focus:text-destructive",
+      "relative flex cursor-pointer select-none items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+      danger && "text-destructive focus:bg-destructive focus:text-white",
       inset && "pl-8",
       className
     )}
@@ -95,16 +99,17 @@ export const DropdownMenuCheckboxItem = forwardRef<
 >(({ className, children, checked, ...props }, ref) => (
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
+    data-slot="dropdown-checkbox-item"
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-lg py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-default select-none items-center rounded-xl py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     checked={checked}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute left-2.5 flex size-4 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <Check className="h-4 w-4 text-primary" />
+        <Check className="size-3.5 stroke-[2.5]" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {children}
@@ -118,15 +123,16 @@ export const DropdownMenuRadioItem = forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
+    data-slot="dropdown-radio-item"
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-lg py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-default select-none items-center rounded-xl py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute left-2.5 flex size-4 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <Circle className="h-2 w-2 fill-primary text-primary" />
+        <Circle className="size-2 fill-current" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {children}
@@ -142,7 +148,12 @@ export const DropdownMenuLabel = forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn("px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground", inset && "pl-8", className)}
+    data-slot="dropdown-label"
+    className={cn(
+      "px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none",
+      inset && "pl-8",
+      className
+    )}
     {...props}
   />
 ));
@@ -154,7 +165,8 @@ export const DropdownMenuSeparator = forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-border", className)}
+    data-slot="dropdown-separator"
+    className={cn("-mx-1 my-1 h-[1px] bg-border/60", className)}
     {...props}
   />
 ));
@@ -162,7 +174,10 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 
 export const DropdownMenuShortcut = ({ className, ...props }: HTMLAttributes<HTMLSpanElement>) => {
   return (
-    <span className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)} {...props} />
+    <span
+      className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)}
+      {...props}
+    />
   );
 };
 DropdownMenuShortcut.displayName = "DropdownMenuShortcut";

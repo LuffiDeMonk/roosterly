@@ -109,8 +109,11 @@ export const createSwapRequest = async (
       }
     }
 
-    const defaultExpiry = new Date(requesterAssignment.startAt);
+    let defaultExpiry = new Date(requesterAssignment.startAt);
     defaultExpiry.setHours(defaultExpiry.getHours() - 2); // default expires 2h before shift start
+    if (defaultExpiry <= new Date()) {
+      defaultExpiry = new Date(Math.max(new Date(requesterAssignment.startAt).getTime(), Date.now() + 24 * 60 * 60 * 1000));
+    }
 
     const swap = await SwapRequest.create({
       organizationId: requesterAssignment.organizationId,

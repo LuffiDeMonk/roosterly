@@ -1,7 +1,18 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react';
+import { useAtom, useSetAtom } from 'jotai';
 import api from '@/api/axios';
 import { queryClient } from '@/lib/query-client';
 import type { User, Membership } from '@/types';
+import {
+  tokenAtom,
+  userAtom,
+  membershipsAtom,
+  authLoadingAtom,
+  setAuthSessionAtom,
+  clearAuthSessionAtom,
+  TOKEN_STORAGE_KEY,
+  USER_STORAGE_KEY,
+} from '@/store/auth-atoms';
 
 interface RegisterPayload {
   email: string;
@@ -30,26 +41,25 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const TOKEN_KEY = 'roosterly_token';
-const USER_KEY = 'roosterly_user';
-
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [memberships, setMemberships] = useState<Membership[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [user, setUser] = useAtom(userAtom);
+  const [token, setToken] = useAtom(tokenAtom);
+  const [memberships, setMemberships] = useAtom(membershipsAtom);
+  const [isLoading, setIsLoading] = useAtom(authLoadingAtom);
+  const setAuthSession = useSetAtom(setAuthSessionAtom);
+  const clearAuthSession = useSetAtom(clearAuthSessionAtom);
 
   const clearLocalAuth = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    setMemberships([]);
+    clearAuthSession();
     queryClient.clear();
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
       localStorage.removeItem('roosterly_active_team_id');
+      localStorage.removeItem('roosterly_current_team');
+      localStorage.removeItem('roosterly_teams');
     }
-  }, []);
+  }, [clearAuthSession]);
 
   const logout = useCallback(async () => {
     try {
@@ -67,30 +77,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (res.data?.success && res.data.user) {
         setUser(res.data.user);
         setMemberships(res.data.memberships || []);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
-        }
       }
     } catch (err: unknown) {
       console.error('Failed to refresh user profile:', err);
       clearLocalAuth();
     }
-  }, [clearLocalAuth]);
+  }, [clearLocalAuth, setUser, setMemberships]);
 
   useEffect(() => {
     const initializeAuth = async () => {
       if (typeof window !== 'undefined') {
-        const storedToken = localStorage.getItem(TOKEN_KEY);
-        const storedUser = localStorage.getItem(USER_KEY);
+        const storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+        const storedUser = localStorage.getItem(USER_STORAGE_KEY);
 
-        if (storedToken) {
+        if (storedToken && !token) {
           setToken(storedToken);
         }
-        if (storedUser) {
+        if (storedUser && !user) {
           try {
             setUser(JSON.parse(storedUser));
           } catch {
-            localStorage.removeItem(USER_KEY);
+            localStorage.removeItem(USER_STORAGE_KEY);
           }
         }
         // Validate session via httpOnly cookie or stored token
@@ -100,25 +107,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     initializeAuth();
-  }, [refreshUser]);
+  }, [refreshUser, token, user, setToken, setUser, setIsLoading]);
 
   const login = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
     setIsLoading(true);
     try {
       const res = await api.post('/api/auth/login', { email, password });
       if (res.data?.success && res.data.token) {
-        const receivedToken = res.data.token;
-        const receivedUser = res.data.user;
-        const receivedMemberships = res.data.memberships || [];
-
-        setToken(receivedToken);
-        setUser(receivedUser);
-        setMemberships(receivedMemberships);
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(TOKEN_KEY, receivedToken);
-          localStorage.setItem(USER_KEY, JSON.stringify(receivedUser));
-        }
+        setAuthSession({
+          token: res.data.token,
+          user: res.data.user,
+          memberships: res.data.memberships || [],
+        });
         return { success: true };
       }
       return { success: false, message: res.data?.message || 'Login failed' };
@@ -135,18 +135,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const res = await api.post('/api/auth/register', payload);
       if (res.data?.success && res.data.token) {
-        const receivedToken = res.data.token;
-        const receivedUser = res.data.user;
-        const receivedMemberships = res.data.memberships || [];
-
-        setToken(receivedToken);
-        setUser(receivedUser);
-        setMemberships(receivedMemberships);
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(TOKEN_KEY, receivedToken);
-          localStorage.setItem(USER_KEY, JSON.stringify(receivedUser));
-        }
+        setAuthSession({
+          token: res.data.token,
+          user: res.data.user,
+          memberships: res.data.memberships || [],
+        });
         return { success: true };
       }
       return { success: false, message: res.data?.message || 'Registration failed' };

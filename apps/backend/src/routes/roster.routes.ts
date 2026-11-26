@@ -3,8 +3,10 @@ import {
   getWeekRoster,
   saveDraftAssignments,
   publishRoster,
+  validateRosterConflicts,
   setSingleAssignment,
   removeAssignment,
+  exportRoster,
   saveDraftAssignmentsSchema,
   updateAssignmentSchema,
 } from '../controllers/roster.controller.js';
@@ -17,11 +19,19 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/week', getWeekRoster);
+router.get('/export', exportRoster);
+router.get('/:id/export', exportRoster);
 router.post(
   '/draft',
   requireTeamRole(['ADMIN', 'SUPERVISOR']),
   validateBody(saveDraftAssignmentsSchema),
   saveDraftAssignments
+);
+router.post(
+  '/validate-conflicts',
+  requireTeamRole(['ADMIN', 'SUPERVISOR']),
+  validateBody(saveDraftAssignmentsSchema),
+  validateRosterConflicts
 );
 router.post(
   '/:id/publish',

@@ -30,6 +30,7 @@ export interface BaseSelectProps {
   options: SelectOption[];
   placeholder?: string;
   label?: string;
+  size?: "default" | "sm" | "lg";
   disabled?: boolean;
   className?: string;
   searchable?: boolean;
@@ -40,16 +41,18 @@ export interface BaseSelectProps {
 
 export interface SingleSelectProps extends BaseSelectProps {
   mode?: "single";
-  value: SelectValue;
-  onValueChange: (value: SelectValue) => void;
+  value?: SelectValue;
+  onValueChange?: (value: SelectValue) => void;
+  onChange?: (value: SelectValue) => void;
   maxSelected?: never;
   variant?: "default" | "long-list";
 }
 
 export interface MultiSelectProps extends BaseSelectProps {
   mode: "multiple";
-  value: string[];
-  onValueChange: (value: string[]) => void;
+  value?: string[];
+  onValueChange?: (value: string[]) => void;
+  onChange?: (value: string[]) => void;
   maxSelected?: number;
   maxHeight?: string;
   scrollDirection?: "vertical" | "horizontal";
@@ -62,8 +65,10 @@ const SingleSelect = ({
   options,
   value,
   onValueChange,
+  onChange,
   placeholder = "Select option",
   label,
+  size = "default",
   disabled,
   className,
   searchable = false,
@@ -75,6 +80,12 @@ const SingleSelect = ({
   const [searchQuery, setSearchQuery] = useState("");
   const comboboxValue = value ?? "";
 
+  const handleValueChange = (v: any) => {
+    const nextVal = v === "" ? null : (v as string);
+    onValueChange?.(nextVal);
+    onChange?.(nextVal);
+  };
+
   const filteredOptions =
     searchable && searchQuery
       ? options.filter((o) =>
@@ -82,20 +93,29 @@ const SingleSelect = ({
         )
       : options;
 
+  const itemStrings = useMemo(
+    () => filteredOptions.map((opt) => opt.value),
+    [filteredOptions]
+  );
+
   return (
     <div className="flex w-full flex-col">
       {label && (
-        <Label className="mb-2 block text-sm font-medium text-foreground">
+        <Label className={cn("mb-1.5 block font-medium text-foreground", size === "sm" ? "text-xs" : "text-sm")}>
           {label}
         </Label>
       )}
       <Combobox
+        modal={false}
         value={comboboxValue}
-        onValueChange={(v) => onValueChange(v === "" ? null : (v as string))}
-        items={filteredOptions}
-        filter={null}
+        onValueChange={handleValueChange}
+        items={itemStrings}
+        itemToStringLabel={(val) =>
+          options.find((o) => String(o.value) === String(val))?.label || String(val ?? "")
+        }
       >
         <ComboboxTrigger
+          size={size}
           className={cn(
             error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
             className
@@ -137,7 +157,7 @@ const SingleSelect = ({
           )}
           <ComboboxList
             className={cn(
-              "overflow-y-auto no-scrollbar",
+              "overflow-y-auto overscroll-contain",
               listMaxHeight || (variant === "long-list" ? "max-h-80" : "max-h-60")
             )}
           >
@@ -170,10 +190,12 @@ const SingleSelect = ({
 
 const MultiSelect = ({
   options,
-  value,
+  value = [],
   onValueChange,
+  onChange,
   placeholder = "Select options",
   label,
+  size = "default",
   disabled,
   className,
   maxSelected,
@@ -243,24 +265,28 @@ const MultiSelect = ({
   }, [isHorizontal]);
 
   const handleRemove = (val: string) => {
-    onValueChange(value.filter((v) => v !== val));
+    const next = value.filter((v) => v !== val);
+    onValueChange?.(next);
+    onChange?.(next);
   };
 
   const handleClearAll = () => {
-    onValueChange([]);
+    onValueChange?.([]);
+    onChange?.([]);
     setSearchQuery("");
   };
 
   const handleValueChange = (newVal: string[]) => {
     if (maxSelected && newVal.length > maxSelected) return;
-    onValueChange(newVal);
+    onValueChange?.(newVal);
+    onChange?.(newVal);
     setSearchQuery("");
   };
 
   return (
     <div className="flex w-full flex-col">
       {label && (
-        <Label className="mb-2 block text-sm font-medium text-foreground">
+        <Label className={cn("mb-1.5 block font-medium text-foreground", size === "sm" ? "text-xs" : "text-sm")}>
           {label}
         </Label>
       )}
@@ -275,6 +301,9 @@ const MultiSelect = ({
           if (!open) setSearchQuery("");
         }}
         items={availableOptions.map((opt) => opt.value)}
+        itemToStringLabel={(val) =>
+          options.find((o) => String(o.value) === String(val))?.label || String(val ?? "")
+        }
       >
         <ComboboxChips
           ref={anchorRef}
@@ -365,7 +394,7 @@ const MultiSelect = ({
         <ComboboxContent anchor={anchorRef}>
           <ComboboxList
             className={cn(
-              "overflow-y-auto no-scrollbar",
+              "overflow-y-auto overscroll-contain",
               listMaxHeight || (isLongList ? "max-h-80" : "max-h-60")
             )}
           >

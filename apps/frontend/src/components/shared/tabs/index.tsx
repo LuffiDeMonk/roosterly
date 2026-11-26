@@ -6,12 +6,14 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Tabs as ShadcnTabs,
+  Tabs as PrimitiveTabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+
+export { TabsList, TabsTrigger, TabsContent };
 
 export interface TabItem {
   key: string;
@@ -21,15 +23,26 @@ export interface TabItem {
   disabled?: boolean;
 }
 
-export interface CustomTabsProps {
-  items: TabItem[];
+export interface TabsProps {
+  items?: TabItem[];
   activeKey?: string;
   defaultActiveKey?: string;
   onChange?: (key: string) => void;
+  /** Radix alias for activeKey */
+  value?: string;
+  /** Radix alias for defaultActiveKey */
+  defaultValue?: string;
+  /** Radix alias for onChange */
+  onValueChange?: (value: string) => void;
   className?: string;
   listClassName?: string;
   contentClassName?: string;
   orientation?: "horizontal" | "vertical";
+  children?: ReactNode;
+}
+
+export interface CustomTabsProps extends TabsProps {
+  items: TabItem[];
 }
 
 interface TabTriggerItemProps {
@@ -56,20 +69,47 @@ function TabTriggerItem({ item, isActive }: TabTriggerItemProps) {
   );
 }
 
-export default function CustomTabs({
+export function Tabs({
   items,
   activeKey,
   defaultActiveKey,
   onChange,
+  value,
+  defaultValue,
+  onValueChange,
   className,
   listClassName,
   contentClassName,
   orientation = "horizontal",
-}: CustomTabsProps) {
-  const isControlled = activeKey !== undefined;
+  children,
+}: TabsProps) {
+  const resolvedActiveKey = activeKey !== undefined ? activeKey : value;
+  const resolvedDefaultKey = defaultActiveKey !== undefined ? defaultActiveKey : defaultValue;
+  const resolvedOnChange = onChange || onValueChange;
+
+  // Fallback to compound children mode if no items are provided
+  if (!items || items.length === 0) {
+    return (
+      <PrimitiveTabs
+        value={resolvedActiveKey}
+        defaultValue={resolvedDefaultKey}
+        onValueChange={resolvedOnChange}
+        orientation={orientation}
+        className={cn(
+          "w-full min-w-0 max-w-full flex",
+          orientation === "vertical" ? "flex-row gap-6" : "flex-col",
+          className
+        )}
+      >
+        {children}
+      </PrimitiveTabs>
+    );
+  }
+
+  const isControlled = resolvedActiveKey !== undefined;
   const currentKey = isControlled
-    ? activeKey
-    : defaultActiveKey || items[0]?.key;
+    ? resolvedActiveKey
+    : resolvedDefaultKey || items[0]?.key;
 
   const listRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -123,12 +163,12 @@ export default function CustomTabs({
   }, [currentKey, orientation, checkScroll]);
 
   return (
-    <ShadcnTabs
-      value={isControlled ? activeKey : undefined}
+    <PrimitiveTabs
+      value={isControlled ? resolvedActiveKey : undefined}
       defaultValue={
-        !isControlled ? defaultActiveKey || items[0]?.key : undefined
+        !isControlled ? resolvedDefaultKey || items[0]?.key : undefined
       }
-      onValueChange={onChange}
+      onValueChange={resolvedOnChange}
       orientation={orientation}
       className={cn(
         "w-full min-w-0 max-w-full flex",
@@ -178,8 +218,14 @@ export default function CustomTabs({
             </TabsContent>
           )
       )}
-    </ShadcnTabs>
+    </PrimitiveTabs>
   );
 }
 
-export { CustomTabs, CustomTabs as Tabs };
+// Compound component attachments
+Tabs.List = TabsList;
+Tabs.Trigger = TabsTrigger;
+Tabs.Content = TabsContent;
+
+export { Tabs as CustomTabs };
+export default Tabs;

@@ -1,6 +1,7 @@
-import { useRef, type ComponentPropsWithRef } from "react";
+import { useRef, useEffect, forwardRef, type ComponentPropsWithRef } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { ChevronDown, X, Check } from "lucide-react";
+import { FIELD_SIZE_CLASSES, type FieldSize } from "@/components/shared/field-size";
 import { cn } from "@/lib/utils";
 
 const Combobox = ComboboxPrimitive.Root;
@@ -9,16 +10,24 @@ function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />;
 }
 
+export interface ComboboxTriggerProps extends ComboboxPrimitive.Trigger.Props {
+  size?: FieldSize;
+}
+
 function ComboboxTrigger({
   className,
+  size = "default",
   children,
   ...props
-}: ComboboxPrimitive.Trigger.Props) {
+}: ComboboxTriggerProps) {
+  const sizeClasses = FIELD_SIZE_CLASSES[size] || FIELD_SIZE_CLASSES.default;
+
   return (
     <ComboboxPrimitive.Trigger
       data-slot="combobox-trigger"
       className={cn(
-        "flex h-11 w-full items-center justify-between rounded-xl border border-input bg-secondary px-3.5 py-2 text-sm text-foreground transition-all focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 dark:bg-card",
+        "flex w-full items-center justify-between border border-input bg-card text-foreground transition-all hover:border-black/20 dark:hover:border-white/20 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
+        sizeClasses,
         className
       )}
       {...props}
@@ -58,7 +67,7 @@ function ComboboxInput({
   return (
     <div
       className={cn(
-        "relative flex h-11 w-full items-center rounded-xl border border-input bg-secondary px-3 text-sm text-foreground transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-card",
+        "relative flex h-11 w-full items-center rounded-xl border border-input bg-secondary px-3 text-sm text-foreground transition-all focus-within:border-primary focus-within:ring-0 dark:bg-card",
         className
       )}
     >
@@ -97,13 +106,25 @@ function ComboboxContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        className="isolate z-50"
+        data-slot="combobox-positioner"
+        className="isolate z-[100] pointer-events-auto"
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
           data-chips={!!anchor}
+          onWheel={(e) => {
+            e.stopPropagation();
+            const listEl = e.currentTarget.querySelector<HTMLDivElement>('[data-slot="combobox-list"]');
+            if (listEl) {
+              const canScrollUp = listEl.scrollTop > 0;
+              const canScrollDown = listEl.scrollTop < listEl.scrollHeight - listEl.clientHeight;
+              if ((e.deltaY < 0 && canScrollUp) || (e.deltaY > 0 && canScrollDown)) {
+                listEl.scrollTop += e.deltaY;
+              }
+            }
+          }}
           className={cn(
-            "group/combobox-content relative max-h-[280px] w-[var(--anchor-width)] min-w-[200px] overflow-hidden rounded-2xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md",
+            "group/combobox-content relative max-h-[280px] w-[var(--anchor-width)] min-w-[200px] overflow-hidden rounded-2xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md pointer-events-auto",
             className
           )}
           {...props}
@@ -113,18 +134,83 @@ function ComboboxContent({
   );
 }
 
-function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
-  return (
-    <ComboboxPrimitive.List
-      data-slot="combobox-list"
-      className={cn(
-        "no-scrollbar max-h-60 overflow-y-auto overscroll-contain p-1",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+const ComboboxList = forwardRef<HTMLDivElement, ComboboxPrimitive.List.Props>(
+  ({ className, ...props }, forwardedRef) => {
+    const innerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      const el = innerRef.current;
+      if (!el) return;
+
+      const handleWheel = (e: WheelEvent) => {
+        // Prevent react-remove-scroll (e.g. from Radix Dialog/Modal) on document from blocking scroll
+        e.stopPropagation();
+
+        const deltaY = e.deltaY;
+        const canScrollUp = el.scrollTop > 0;
+        const canScrollDown = el.scrollTop < el.scrollHeight - el.clientHeight;
+
+        if ((deltaY < 0 && canScrollUp) || (deltaY > 0 && canScrollDown)) {
+          el.scrollTop += deltaY;
+          if (e.cancelable) e.preventDefault();
+        } else {
+          if (e.cancelable) e.preventDefault();
+        }
+      };
+
+      let startY = 0;
+      const handleTouchStart = (e: TouchEvent) => {
+        startY = e.touches[0].clientY;
+        e.stopPropagation();
+      };
+
+      const handleTouchMove = (e: TouchEvent) => {
+        e.stopPropagation();
+        const currentY = e.touches[0].clientY;
+        const deltaY = startY - currentY;
+        startY = currentY;
+
+        const canScrollUp = el.scrollTop > 0;
+        const canScrollDown = el.scrollTop < el.scrollHeight - el.clientHeight;
+
+        if ((deltaY < 0 && canScrollUp) || (deltaY > 0 && canScrollDown)) {
+          el.scrollTop += deltaY;
+          if (e.cancelable) e.preventDefault();
+        } else {
+          if (e.cancelable) e.preventDefault();
+        }
+      };
+
+      el.addEventListener("wheel", handleWheel, { passive: false });
+      el.addEventListener("touchstart", handleTouchStart, { passive: true });
+      el.addEventListener("touchmove", handleTouchMove, { passive: false });
+
+      return () => {
+        el.removeEventListener("wheel", handleWheel);
+        el.removeEventListener("touchstart", handleTouchStart);
+        el.removeEventListener("touchmove", handleTouchMove);
+      };
+    }, []);
+
+    return (
+      <ComboboxPrimitive.List
+        ref={(node: any) => {
+          innerRef.current = node;
+          if (typeof forwardedRef === "function") forwardedRef(node);
+          else if (forwardedRef) (forwardedRef as any).current = node;
+        }}
+        data-slot="combobox-list"
+        onWheel={(e) => e.stopPropagation()}
+        className={cn(
+          "max-h-60 overflow-y-auto overscroll-contain p-1 pointer-events-auto sleek-scrollbar",
+          className
+        )}
+        {...props}
+      />
+    );
+  }
+);
+ComboboxList.displayName = "ComboboxList";
 
 function ComboboxItem({
   className,
@@ -135,7 +221,7 @@ function ComboboxItem({
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+        "relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-40 pointer-events-auto",
         className
       )}
       {...props}
@@ -212,7 +298,7 @@ function ComboboxChips({
     <ComboboxPrimitive.Chips
       data-slot="combobox-chips"
       className={cn(
-        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border border-input bg-secondary px-3 py-1.5 text-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-card",
+        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border border-input bg-secondary px-3 py-1.5 text-sm transition-all focus-within:border-primary focus-within:ring-0 dark:bg-card",
         className
       )}
       {...props}

@@ -2,10 +2,15 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/context/auth-context';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+  Button,
+  Input,
   Form,
   FormControl,
   FormField,
@@ -13,12 +18,17 @@ import {
   FormLabel,
   FormMessage,
   FormDescription,
-} from '@/components/ui/form';
-import { toast } from '@/components/ui/sonner';
+  toast,
+} from '@/components/shared';
 import { Sparkles, Building2, UserPlus } from 'lucide-react';
 import { registerSchema, type RegisterFormValues } from '@/schemas/auth';
 
+import { requireGuest } from '@/lib/auth-guard';
+
 export const Route = createFileRoute('/register')({
+  beforeLoad: () => {
+    requireGuest();
+  },
   component: RegisterPage,
 });
 
@@ -178,7 +188,10 @@ function RegisterPage() {
                     name="teamCode"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>6-Character Ward Code (Optional)</FormLabel>
+                        <FormLabel>
+                          6-Character Ward Code{' '}
+                          <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                        </FormLabel>
                         <FormControl>
                           <Input
                             placeholder="e.g. ED4B92"

@@ -1,7 +1,15 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { useAtom, useSetAtom } from 'jotai';
 import api from '@/api/axios';
 import { useAuth } from './auth-context';
 import type { Team, MembershipRole } from '@/types';
+import {
+  teamsAtom,
+  currentTeamAtom,
+  activeTeamIdAtom,
+  teamLoadingAtom,
+  ACTIVE_TEAM_STORAGE_KEY,
+} from '@/store/team-atoms';
 
 interface TeamContextType {
   teams: Team[];
@@ -18,18 +26,18 @@ interface TeamContextType {
 
 const TeamContext = createContext<TeamContextType | undefined>(undefined);
 
-const ACTIVE_TEAM_KEY = 'roosterly_active_team_id';
-
 export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, memberships, isAuthenticated } = useAuth();
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [currentTeam, setCurrentTeam] = useState<Team | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [teams, setTeams] = useAtom(teamsAtom);
+  const [currentTeam, setCurrentTeam] = useAtom(currentTeamAtom);
+  const [isLoading, setIsLoading] = useAtom(teamLoadingAtom);
+  const setActiveTeamId = useSetAtom(activeTeamIdAtom);
 
   const refreshTeams = useCallback(async () => {
     if (!isAuthenticated) {
       setTeams([]);
       setCurrentTeam(null);
+      setActiveTeamId(null);
       return;
     }
 
@@ -47,21 +55,23 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setTeams(fetchedTeams);
 
       if (fetchedTeams.length > 0) {
-        const storedId = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_TEAM_KEY) : null;
+        const storedId = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_TEAM_STORAGE_KEY) : null;
         const match = fetchedTeams.find((t) => t._id === storedId) || fetchedTeams[0];
         setCurrentTeam(match);
+        setActiveTeamId(match._id);
         if (typeof window !== 'undefined') {
-          localStorage.setItem(ACTIVE_TEAM_KEY, match._id);
+          localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, match._id);
         }
       } else {
         setCurrentTeam(null);
+        setActiveTeamId(null);
       }
     } catch (err) {
       console.error('Failed to load teams:', err);
     } finally {
       setIsLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, setTeams, setCurrentTeam, setActiveTeamId, setIsLoading]);
 
   useEffect(() => {
     refreshTeams();
@@ -71,19 +81,21 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const found = teams.find((t) => t._id === teamId);
     if (found) {
       setCurrentTeam(found);
+      setActiveTeamId(found._id);
       if (typeof window !== 'undefined') {
-        localStorage.setItem(ACTIVE_TEAM_KEY, found._id);
+        localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, found._id);
       }
     }
   };
 
   const handleSetCurrentTeam = (team: Team | null) => {
     setCurrentTeam(team);
+    setActiveTeamId(team?._id || null);
     if (typeof window !== 'undefined') {
       if (team) {
-        localStorage.setItem(ACTIVE_TEAM_KEY, team._id);
+        localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, team._id);
       } else {
-        localStorage.removeItem(ACTIVE_TEAM_KEY);
+        localStorage.removeItem(ACTIVE_TEAM_STORAGE_KEY);
       }
     }
   };
@@ -119,15 +131,42 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  // Helper to extract team ID whether populated object or string ID
+  const getMembershipTeamId = (m: any): string | undefined => {
+    if (!m || !m.teamId) return undefined;
+    if (typeof m.teamId === 'object' && m.teamId._id) {
+      return m.teamId._id.toString();
+    }
+    return m.teamId.toString();
+  };
+
   // Determine current role in active team
-  const activeMembership = memberships.find((m) => m.teamId === currentTeam?._id);
+  const activeMembership = useMemo(() => {
+    return memberships.find((m) => {
+      const tId = getMembershipTeamId(m);
+      return Boolean(tId && currentTeam?._id && tId === currentTeam._id.toString());
+    });
+  }, [memberships, currentTeam]);
+
   const currentRole: MembershipRole | null = activeMembership?.role || null;
 
   // Check supervisor status from team membership or global user roles
-  const isSupervisor =
-    currentRole === 'SUPERVISOR' ||
-    currentRole === 'ADMIN' ||
-    Boolean(user?.roles?.some((r) => ['SUPERVISOR', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(r)));
+  const isSupervisor = useMemo(() => {
+    return (
+      currentRole === 'SUPERVISOR' ||
+      currentRole === 'ADMIN' ||
+      Boolean(
+        activeMembership?.roles?.some((r: string) =>
+          ['SUPERVISOR', 'TEAM_ADMIN', 'ORG_ADMIN', 'FACILITY_ADMIN'].includes(r)
+        )
+      ) ||
+      Boolean(
+        user?.roles?.some((r: string) =>
+          ['SUPERVISOR', 'ORG_ADMIN', 'PLATFORM_ADMIN'].includes(r)
+        )
+      )
+    );
+  }, [currentRole, activeMembership, user]);
 
   return (
     <TeamContext.Provider

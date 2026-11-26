@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/api/axios';
-import type { ShiftType, Assignment } from '@/types';
-import { toast } from '@/components/ui/sonner';
+import type { ShiftType, Assignment, ShiftConflict } from '@/types';
+import { toast } from '@/components/shared';
 
 export interface RosterWeekData {
   success: boolean;
@@ -15,7 +15,10 @@ export interface RosterWeekData {
   } | null;
   shiftTypes: ShiftType[];
   members: any[];
+  matrix?: any[];
   assignments: Assignment[];
+  leaves?: any[];
+  conflicts?: ShiftConflict[];
 }
 
 export function useRosterQuery(teamId?: string, date?: string) {
@@ -36,8 +39,10 @@ export function usePublishRosterMutation(teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (rosterId: string) => {
-      const res = await api.post(`/api/rosters/${rosterId}/publish`);
+    mutationFn: async (payload: string | { rosterId: string; overrideConflicts?: boolean }) => {
+      const rosterId = typeof payload === 'string' ? payload : payload.rosterId;
+      const body = typeof payload === 'object' && payload.overrideConflicts ? { overrideConflicts: true } : {};
+      const res = await api.post(`/api/rosters/${rosterId}/publish`, body);
       return res.data;
     },
     onSuccess: (data) => {
@@ -50,7 +55,64 @@ export function usePublishRosterMutation(teamId?: string) {
       }
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.message || err.message || 'Error publishing roster');
+      toast.error(err.response?.data?.error || err.response?.data?.message || err.message || 'Error publishing roster');
+    },
+  });
+}
+
+export interface SetAssignmentPayload {
+  teamId: string;
+  rosterId?: string;
+  employeeId: string;
+  shiftTypeId: string;
+  date: string;
+  notes?: string;
+}
+
+export function useSetAssignmentMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: SetAssignmentPayload) => {
+      const res = await api.post('/api/rosters/assignments', payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Shift assignment updated');
+      queryClient.invalidateQueries({ queryKey: ['roster', teamId] });
+      queryClient.invalidateQueries({ queryKey: ['incharge', teamId] });
+    },
+    onError: (err: any) => {
+      toast.error(
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        err.message ||
+        'Failed to update assignment'
+      );
+    },
+  });
+}
+
+export function useRemoveAssignmentMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (assignmentId: string) => {
+      const res = await api.delete(`/api/rosters/assignments/${assignmentId}${teamId ? `?teamId=${teamId}` : ''}`);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Shift assignment removed');
+      queryClient.invalidateQueries({ queryKey: ['roster', teamId] });
+      queryClient.invalidateQueries({ queryKey: ['incharge', teamId] });
+    },
+    onError: (err: any) => {
+      toast.error(
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        err.message ||
+        'Failed to remove assignment'
+      );
     },
   });
 }
