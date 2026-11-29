@@ -301,7 +301,7 @@ function HomeComponent() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
-                  {isSupervisor ? "Review Pending" : "Ward Ratio Health"}
+                  {isSupervisor ? "Review Pending" : "Ward Roster"}
                 </span>
                 <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600">
                   {isSupervisor ? (
@@ -351,11 +351,15 @@ function HomeComponent() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                     <ShieldCheck className="h-4 w-4" />
-                    <span>Safe Ratios</span>
+                    <span>Schedule Active</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Ward staffing targets currently met.
-                  </p>
+                  <Link
+                    to="/roster"
+                    className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
+                  >
+                    <span>View weekly roster</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
                 </div>
               )}
             </CardContent>
@@ -568,7 +572,7 @@ function HomeComponent() {
 
         <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
           Monday-anchored 7-day shift matrix, 3-phase atomic swaps, and
-          real-time nurse-to-patient ratio safeguards designed specifically for
+          flexible shift coverage oversight designed specifically for
           ward supervisors and bedside clinicians.
         </p>
 
@@ -749,8 +753,8 @@ function HomeComponent() {
               </CardTitle>
             </div>
             <CardDescription className="text-xs pt-1">
-              Shift-by-shift nurse-to-patient ratio monitoring with
-              understaffing alerts for Morning, Evening, and Night shifts.
+              Shift-by-shift daily staff assignment visibility across Morning,
+              Evening, Night, and custom ward shifts.
             </CardDescription>
           </CardHeader>
         </Card>

@@ -9,11 +9,6 @@ export interface IOrganizationSettings {
   requireSupervisorApprovalForSwaps: boolean;
   maxConsecutiveWorkingDays: number;
   minRestHoursBetweenShifts: number;
-  shiftStaffingRatios?: {
-    morning?: number;
-    evening?: number;
-    night?: number;
-  };
 }
 
 export interface IOrganizationContact {
@@ -83,11 +78,6 @@ const OrganizationSchema = new Schema<IOrganization>(
       requireSupervisorApprovalForSwaps: { type: Boolean, default: true },
       maxConsecutiveWorkingDays: { type: Number, default: 7 },
       minRestHoursBetweenShifts: { type: Number, default: 11 },
-      shiftStaffingRatios: {
-        morning: { type: Number, default: 2 },
-        evening: { type: Number, default: 2 },
-        night: { type: Number, default: 1 },
-      },
     },
   },
   {

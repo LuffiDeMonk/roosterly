@@ -130,15 +130,30 @@ export interface SwapRequest {
   createdAt: string;
 }
 
+export interface CoverageAssignedStaff {
+  assignmentId: string;
+  employee: {
+    _id: string;
+    name?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    avatar?: string;
+    roles?: string[];
+  };
+}
+
 export interface CoverageSlot {
   shiftTypeId: string;
   shiftName: string;
   shortCode: string;
+  startTime?: string;
+  endTime?: string;
+  isOvernight?: boolean;
   colorBg: string;
   colorText: string;
   assignedCount: number;
-  targetCount: number;
-  isUnderstaffed: boolean;
+  assignedStaff?: CoverageAssignedStaff[];
 }
 
 export interface DayCoverage {

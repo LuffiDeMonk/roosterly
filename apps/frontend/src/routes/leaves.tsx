@@ -407,7 +407,7 @@ export function LeavesPage() {
                                         reviewLeaveMutation.mutate({
                                           id: req._id,
                                           status: 'REJECTED',
-                                          reviewNotes: 'Declined due to ward staffing ratio target',
+                                          reviewNotes: 'Declined due to ward scheduling coverage',
                                         })
                                       }
                                       loading={reviewLeaveMutation.isPending}

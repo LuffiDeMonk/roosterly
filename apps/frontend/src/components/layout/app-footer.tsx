@@ -19,7 +19,7 @@ export const AppFooter: React.FC = () => {
               </span>
             </div>
             <p className="text-xs leading-relaxed max-w-sm">
-              Healthcare workforce scheduling built for ward supervisors and bedside nurses. Enforcing patient-safe nurse-to-patient ratios, rest intervals, and 3-phase atomic shift exchanges.
+              Healthcare workforce scheduling built for ward supervisors and bedside nurses. Supporting flexible shift staffing, rest intervals, and 3-phase atomic shift exchanges.
             </p>
           </div>
 

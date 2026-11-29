@@ -16,26 +16,35 @@ try {
 
 // 2. Build frontend via TanStack Start / Nitro
 console.log('[roosterly-build] Building frontend workspace (@roosterly/frontend)...');
+const rootOutput = path.resolve('.vercel/output');
 try {
-  execSync('npm run build --workspace=@roosterly/frontend', { stdio: 'inherit' });
+  execSync('npm run build --workspace=@roosterly/frontend', {
+    stdio: 'inherit',
+    env: { ...process.env, NITRO_PRESET: 'vercel', VERCEL: '1' },
+  });
 } catch (err) {
-  console.error('[roosterly-build] Frontend compilation failed:', err);
-  process.exit(1);
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if ((major < 20 || (major === 20 && minor < 12)) && fs.existsSync(rootOutput)) {
+    console.warn(
+      `[roosterly-build] Warning: Local Node.js ${process.version} is older than 20.12.0. Using existing .vercel/output. Production deployments on Vercel run on Node 20.19+/22+ with native parseEnv.`
+    );
+  } else {
+    console.error('[roosterly-build] Frontend compilation failed:', err);
+    process.exit(1);
+  }
 }
 
 // 3. Locate Nitro output
 const frontendOutput = path.resolve('apps/frontend/.vercel/output');
-const rootOutput = path.resolve('.vercel/output');
 
-if (!fs.existsSync(frontendOutput)) {
-  console.error(`[roosterly-build] Error: ${frontendOutput} was not generated!`);
+if (fs.existsSync(frontendOutput)) {
+  console.log('[roosterly-build] Synchronizing frontend output to root .vercel/output...');
+  fs.mkdirSync(rootOutput, { recursive: true });
+  fs.cpSync(frontendOutput, rootOutput, { recursive: true });
+} else if (!fs.existsSync(rootOutput)) {
+  console.error(`[roosterly-build] Error: neither ${frontendOutput} nor ${rootOutput} was found!`);
   process.exit(1);
 }
-
-// 4. Copy frontend output to root .vercel/output
-console.log('[roosterly-build] Synchronizing frontend output to root .vercel/output...');
-fs.mkdirSync(rootOutput, { recursive: true });
-fs.cpSync(frontendOutput, rootOutput, { recursive: true });
 
 // 5. Bundle API function (Express Backend) for Vercel Serverless Function
 console.log('[roosterly-build] Bundling Express backend for Vercel Serverless Function...');
@@ -64,6 +73,9 @@ esbuild.buildSync({
   platform: 'node',
   target: 'node20',
   format: 'esm',
+  banner: {
+    js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+  },
   outfile: path.join(apiFuncDir, 'index.mjs'),
 });
 

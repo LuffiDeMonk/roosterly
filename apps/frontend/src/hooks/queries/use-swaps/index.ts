@@ -1,0 +1,110 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from '@/components/shared';
+import { getApiErrorMessage } from '@/lib/utils';
+import { inChargeKeys } from '../use-incharge/query-factory';
+import { rosterKeys } from '../use-roster/query-factory';
+import { swapKeys } from './query-factory';
+import { swapQueries } from './query-service';
+
+export * from './query-factory';
+export * from './query-service';
+export type * from './types';
+
+export function useSwapsQuery(teamId?: string) {
+  return useQuery(swapQueries.fetchSwapsListQueryOptions(teamId));
+}
+
+export function useClaimSwapMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...swapQueries.claimSwapMutationOptions(),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success('Shift claim submitted! Awaiting supervisor approval.');
+        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
+        });
+      } else {
+        toast.error(data?.message || 'Failed to claim shift');
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Error claiming shift'));
+    },
+  });
+}
+
+export function useReviewSwapMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...swapQueries.reviewSwapMutationOptions(),
+    onSuccess: ({ data, action }) => {
+      if (data?.success) {
+        toast.success(
+          action === 'APPROVE'
+            ? 'Shift swap approved! Schedule updated atomically.'
+            : 'Shift swap rejected.'
+        );
+        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? rosterKeys.team(teamId) : rosterKeys.all,
+        });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
+        });
+      } else {
+        toast.error(data?.message || 'Review failed');
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Error reviewing swap'));
+    },
+  });
+}
+
+export function useCreateSwapMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...swapQueries.createSwapMutationOptions(),
+    onSuccess: (data) => {
+      if (data?.swap || data?.success) {
+        toast.success('Swap request created! Colleague notifications dispatched.');
+        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
+        });
+      } else {
+        toast.error(data?.message || 'Failed to create swap request');
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to create swap request'));
+    },
+  });
+}
+
+export function useCancelSwapMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...swapQueries.cancelSwapMutationOptions(),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success('Shift swap request cancelled');
+        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
+        });
+      } else {
+        toast.error(data?.message || 'Failed to cancel swap request');
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to cancel swap request'));
+    },
+  });
+}

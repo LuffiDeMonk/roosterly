@@ -3,7 +3,6 @@ import { Assignment } from '../models/Assignment.js';
 import { SwapRequest } from '../models/SwapRequest.js';
 import { Membership } from '../models/Membership.js';
 import { Team } from '../models/Team.js';
-import { Organization } from '../models/Organization.js';
 import { ShiftType } from '../models/ShiftType.js';
 
 export const getDailyStaffingCoverage = async (
@@ -23,13 +22,6 @@ export const getDailyStaffingCoverage = async (
       res.status(404).json({ error: 'Team not found' });
       return;
     }
-
-    const org = await Organization.findById(team.organizationId);
-    const targetRatios = org?.settings?.shiftStaffingRatios || {
-      morning: 2,
-      evening: 2,
-      night: 1,
-    };
 
     const targetDate = req.query.date ? new Date(req.query.date as string) : new Date();
     const dayStart = new Date(targetDate);
@@ -53,91 +45,35 @@ export const getDailyStaffingCoverage = async (
       }).sort({ startTime: 1 }),
     ]);
 
-    const buckets = {
-      morning: [] as any[],
-      evening: [] as any[],
-      night: [] as any[],
-    };
-
+    const assignmentsByShift = new Map<string, any[]>();
     for (const a of assignments) {
       const shift = a.shiftTypeId as any;
-      if (!shift) continue;
+      const shiftId = shift?._id ? shift._id.toString() : shift?.toString();
+      if (!shiftId) continue;
 
-      const hour = parseInt(shift.startTime.split(':')[0], 10);
-      if (shift.isOvernight || hour >= 19 || hour < 5) {
-        buckets.night.push(a);
-      } else if (hour >= 12 && hour < 19) {
-        buckets.evening.push(a);
-      } else {
-        buckets.morning.push(a);
+      if (!assignmentsByShift.has(shiftId)) {
+        assignmentsByShift.set(shiftId, []);
       }
+      assignmentsByShift.get(shiftId)!.push(a);
     }
 
-    const coverageSummary = {
-      morning: {
-        assigned: buckets.morning.length,
-        target: targetRatios.morning ?? 2,
-        shortage: Math.max(0, (targetRatios.morning ?? 2) - buckets.morning.length),
-        status: buckets.morning.length >= (targetRatios.morning ?? 2) ? 'ADEQUATE' : 'UNDERSTAFFED',
-        staff: buckets.morning.map((a) => ({
-          assignmentId: a._id,
-          employee: a.employeeId,
-          shift: a.shiftTypeId,
-        })),
-      },
-      evening: {
-        assigned: buckets.evening.length,
-        target: targetRatios.evening ?? 2,
-        shortage: Math.max(0, (targetRatios.evening ?? 2) - buckets.evening.length),
-        status: buckets.evening.length >= (targetRatios.evening ?? 2) ? 'ADEQUATE' : 'UNDERSTAFFED',
-        staff: buckets.evening.map((a) => ({
-          assignmentId: a._id,
-          employee: a.employeeId,
-          shift: a.shiftTypeId,
-        })),
-      },
-      night: {
-        assigned: buckets.night.length,
-        target: targetRatios.night ?? 1,
-        shortage: Math.max(0, (targetRatios.night ?? 1) - buckets.night.length),
-        status: buckets.night.length >= (targetRatios.night ?? 1) ? 'ADEQUATE' : 'UNDERSTAFFED',
-        staff: buckets.night.map((a) => ({
-          assignmentId: a._id,
-          employee: a.employeeId,
-          shift: a.shiftTypeId,
-        })),
-      },
-    };
-
-    const isFullyStaffed =
-      coverageSummary.morning.shortage === 0 &&
-      coverageSummary.evening.shortage === 0 &&
-      coverageSummary.night.shortage === 0;
-
     const coverage = shiftTypes.map((st) => {
-      let count = 0;
-      let target = 2;
-      const hour = parseInt(st.startTime.split(':')[0], 10);
-      if (st.isOvernight || hour >= 19 || hour < 5) {
-        count = buckets.night.length;
-        target = targetRatios.night ?? 1;
-      } else if (hour >= 12 && hour < 19) {
-        count = buckets.evening.length;
-        target = targetRatios.evening ?? 2;
-      } else {
-        count = buckets.morning.length;
-        target = targetRatios.morning ?? 2;
-      }
+      const shiftAssignments = assignmentsByShift.get(st._id.toString()) || [];
 
       return {
         shiftTypeId: st._id.toString(),
         shiftName: st.name,
         shortCode: st.shortCode,
+        startTime: st.startTime,
+        endTime: st.endTime,
+        isOvernight: st.isOvernight,
         colorBg: st.colorBg,
         colorText: st.colorText,
-        assignedCount: count,
-        targetCount: target,
-        isUnderstaffed: count < target,
+        assignedCount: shiftAssignments.length,
+        assignedStaff: shiftAssignments.map((a) => ({
+          assignmentId: a._id.toString(),
+          employee: a.employeeId,
+        })),
       };
     });
 
@@ -147,8 +83,7 @@ export const getDailyStaffingCoverage = async (
         _id: team._id,
         name: team.name,
       },
-      isFullyStaffed,
-      coverageSummary,
+      totalAssignedCount: assignments.length,
       coverage,
     });
   } catch (error) {
