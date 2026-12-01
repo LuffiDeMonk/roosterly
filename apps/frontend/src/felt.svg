@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <filter id="f-cloud" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="41" stitchTiles="stitch" result="cloud"/>
+    <feColorMatrix in="cloud" type="matrix" values="0.68 0 0 0 0.22  0.64 0 0 0 0.20  0.58 0 0 0 0.17  0 0 0 0.045 0"/>
+  </filter>
+  <filter id="f-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.92" numOctaves="2" seed="67" stitchTiles="stitch" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0.42 0 0 0 0.22  0.38 0 0 0 0.20  0.34 0 0 0 0.18  0 0 0 0.04 0"/>
+  </filter>
+  <rect width="360" height="360" filter="url(#f-cloud)"/>
+  <rect width="360" height="360" filter="url(#f-grain)"/>
+  <g stroke="oklch(44% 0.02 52)" stroke-width="0.7" stroke-linecap="round" opacity="0.05" fill="none">
+    <path d="M18 62c5 2 10-1 14 1M94 28c6-1 11 2 16 0M188 86c5 1 10-2 15 0M278 48c6 1 11-1 16 1"/>
+    <path d="M64 196c5-2 10 1 15 0M152 134c6 2 12-1 17 0M242 208c5-1 11 2 15 0M322 156c4 2 9-1 14 1"/>
+    <path d="M44 312c6-1 11 2 16 0M136 266c5 2 10-1 15 1M218 332c6-2 12 1 17 0M304 286c5 1 10-2 15 0"/>
+  </g>
+</svg>

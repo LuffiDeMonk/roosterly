@@ -86,7 +86,7 @@ export const JoinTeamDialog: React.FC<JoinTeamDialogProps> = ({ open, onOpenChan
                   <Input
                     placeholder="e.g. ED4B92"
                     maxLength={6}
-                    className="text-center font-mono tracking-widest uppercase text-lg"
+                    className="text-center font-mono text-lg fig"
                     autoFocus
                     {...field}
                     onChange={(e) => field.onChange(e.target.value.toUpperCase())}

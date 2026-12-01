@@ -14,8 +14,8 @@ export function NotFound() {
     <div className="flex min-h-[60vh] items-center justify-center p-4">
       <Card className="max-w-md w-full text-center">
         <CardHeader className="space-y-2">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-            <FileQuestion className="h-7 w-7 text-muted-foreground" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-soft text-brand border border-brand/20">
+            <FileQuestion className="h-7 w-7" />
           </div>
           <CardTitle className="text-3xl font-bold tracking-tight">404</CardTitle>
           <CardDescription className="text-base">

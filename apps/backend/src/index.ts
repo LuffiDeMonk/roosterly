@@ -1,3 +1,4 @@
+import './utils/load-env.js';
 import app from './app.js';
 import connectDB from './db/index.js';
 

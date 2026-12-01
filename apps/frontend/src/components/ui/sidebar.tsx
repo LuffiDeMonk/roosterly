@@ -220,7 +220,7 @@ function Sidebar({
     >
       <div
         className={cn(
-          "relative h-svh w-[var(--sidebar-width)] bg-transparent transition-[width] duration-200 ease-linear",
+          "relative h-svh w-[var(--sidebar-width)] bg-transparent",
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
@@ -230,7 +230,7 @@ function Sidebar({
       />
       <div
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-[var(--sidebar-width)] transition-[left,right,width] duration-200 ease-linear md:flex",
+          "fixed inset-y-0 z-10 hidden h-svh w-[var(--sidebar-width)] md:flex",
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
@@ -314,7 +314,7 @@ function SidebarRail({ className, ...props }: ComponentProps<"button">) {
       onClick={toggleSidebar}
       title="Toggle Sidebar"
       className={cn(
-        "hover:after:bg-black/10 dark:hover:after:bg-white/10 absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
+        "hover:after:bg-rule absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-opacity ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
         "after:absolute after:inset-y-0 after:left-1/2 after:w-[2px]",
         className
       )}
@@ -328,7 +328,7 @@ function SidebarInset({ className, ...props }: ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "relative flex min-h-svh flex-1 flex-col bg-background min-w-0 max-w-full overflow-x-hidden",
+        "relative flex min-h-svh flex-1 flex-col bg-background min-w-0 max-w-full overflow-x-clip",
         className
       )}
       {...props}
@@ -409,7 +409,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider outline-none select-none",
+        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground outline-none select-none",
         "group-data-[collapsible=icon]:hidden",
         className
       )}

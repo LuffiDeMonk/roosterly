@@ -9,7 +9,7 @@ export const labelVariants = cva(
     variants: {
       variant: {
         default: "font-medium text-foreground",
-        uppercase: "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+        uppercase: "text-xs font-semibold text-muted-foreground",
         muted: "font-medium text-muted-foreground",
         destructive: "font-medium text-destructive",
       },
@@ -20,13 +20,6 @@ export const labelVariants = cva(
         lg: "text-base",
       },
     },
-    compoundVariants: [
-      {
-        variant: "uppercase",
-        size: "default",
-        className: "text-xs",
-      },
-    ],
     defaultVariants: {
       variant: "default",
       size: "default",

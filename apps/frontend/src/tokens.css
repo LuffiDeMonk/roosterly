@@ -1,0 +1,290 @@
+@theme static {
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem);
+  --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem);
+  --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
+  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* 60% Dominant Neutrals & Surfaces */
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-cotton: var(--cotton);
+  --color-desk: var(--desk);
+  --color-print: var(--print);
+
+  /* 30% Secondary Structural Brand (Aegean Clinical Teal) */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-banner: var(--brand-banner);
+  --color-brand-banner-ink: var(--brand-banner-ink);
+  --color-brand-banner-muted: var(--brand-banner-muted);
+  --color-board: var(--board);
+  --color-board-type: var(--board-type);
+  --color-footer-bg: var(--footer-bg);
+  --color-footer-ink: var(--footer-ink);
+  --color-footer-muted: var(--footer-muted);
+
+  /* 10% Focal Accent (Warm Coral Vermilion) */
+  --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-signal-ink: var(--signal-ink);
+  --color-signal-deep: var(--signal-deep);
+  --color-signal-soft: var(--signal-soft);
+  --color-paid: var(--paid);
+  --color-focus: var(--focus);
+
+  /* Semantic Statuses */
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --font-display: "General Sans", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "Geist Mono", ui-monospace, monospace;
+  --radius-card: 10px;
+  --radius-input: 8px;
+  --radius-pill: 999px;
+  --radius-stock: 10px;
+  --shadow-card: var(--shadow-card-val);
+  --shadow-popover: var(--shadow-popover-val);
+  --shadow-modal: var(--shadow-modal-val);
+  --tracking-display: -0.03em;
+}
+
+:root {
+  color-scheme: light;
+  --in-oklab: ;
+  --in-oklch: ;
+
+  /* 60% — Crisp Mineral Alabaster & Pure Porcelain Surfaces */
+  --paper: #F4F7FA;
+  --paper-2: #EAF0F5;
+  --paper-3: #DFE8F0;
+  --cotton: #FFFFFF;
+  --desk: #E8F0F4;
+  --print: #0E1B26;
+  --ink: #0E1B26;
+  --ink-2: #314454;
+  --ink-muted: #54687A;
+  --rule: #D6E0EA;
+  --rule-2: #B2C3D3;
+
+  /* 30% — Aegean Clinical Teal (Structural Anchor & Interactive Chrome) */
+  --brand: #0E5A6A;
+  --brand-hover: #0A4653;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E3F1F4;
+  --brand-surface: #EDF5F7;
+  --brand-banner: #0C4350;
+  --brand-banner-ink: #F2F8FA;
+  --brand-banner-muted: #B6D2DB;
+  --board: #0D3B47;
+  --board-type: #F4F9FB;
+  --footer-bg: #0B2D38;
+  --footer-ink: #F0F6F8;
+  --footer-muted: #9FBAC4;
+
+  /* 10% — Warm Coral Vermilion (Primary Page CTAs, Live Signals & Stamps) */
+  --signal: #C94127;
+  --signal-hover: #B3361F;
+  --signal-ink: #FFFFFF;
+  --signal-deep: #B8361E;
+  --signal-soft: #FCECE8;
+  --paid: #B8361E;
+  --focus: #0E5A6A;
+
+  /* Semantic Status Tokens */
+  --error: #C02E2E;
+  --error-bg: #FDECEC;
+  --success: #136F48;
+  --success-bg: #E6F6EE;
+  --warning: #9A5408;
+  --warning-bg: #FEF4E2;
+  --info: #155E8C;
+  --info-bg: #E7F3FA;
+
+  /* Clinical Shift Fallbacks */
+  --shift-default-bg: #E0F2FE;
+  --shift-default-fg: #0369A1;
+  --shift-alt-bg: #FEF3C7;
+  --shift-alt-fg: #B45309;
+  --shift-night-bg: #EDE9FE;
+  --shift-night-fg: #6D28D9;
+
+  --color-muted: var(--ink-muted);
+  --color-accent: var(--signal);
+  --color-accent-ink: var(--signal-ink);
+  --color-accent-2: var(--signal-deep);
+
+  --shade: 28% 0.04 230;
+  --lit: 100% 0 0;
+  --deep: 12% 0.03 230;
+  --scrim: rgba(11, 27, 38, 0.48);
+  --scrollbar-thumb: rgba(68, 92, 114, 0.34);
+  --scrollbar-thumb-hover: rgba(45, 68, 88, 0.56);
+  --print-paper: #FFFFFF;
+  --print-ink: #0F172A;
+
+  --shadow-card-val: 0 1px 2px rgba(14, 27, 38, 0.05), 0 6px 20px -12px rgba(14, 48, 66, 0.14);
+  --shadow-popover-val: 0 14px 36px -10px rgba(11, 35, 48, 0.2), 0 0 0 1px var(--rule);
+  --shadow-modal-val: 0 24px 56px -14px rgba(11, 35, 48, 0.28), 0 0 0 1px var(--rule);
+  --edge-stock: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(14, 90, 106, 0.11), 0 2px 6px -2px rgba(14, 48, 66, 0.08);
+  --cast-stock: 0 10px 26px -12px rgba(11, 45, 58, 0.22), 0 2px 6px -2px rgba(14, 27, 38, 0.08);
+  --cast-stock-lift: 0 16px 34px -12px rgba(11, 45, 58, 0.28), 0 4px 10px -2px rgba(14, 27, 38, 0.1);
+  --press-groove: inset 0 1.5px 3px rgba(14, 48, 66, 0.1), inset 0 -1px 0 rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(14, 90, 106, 0.12);
+
+  --tex-cotton: url("./cotton.svg");
+  --tex-desk: url("./felt.svg");
+  --texture-opacity: 0.05;
+
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --container: 1440px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 144px;
+  --section-gap-l: 176px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-dropdown: 450;
+  --z-toast: 500;
+  --z-tooltip: 600;
+  --rule-hair: 1px;
+  --display-weight: 600;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* 60% — Deep Obsidian Marine Slate */
+  --paper: #0A1219;
+  --paper-2: #14202C;
+  --paper-3: #1B2B3A;
+  --cotton: #101A24;
+  --desk: #09131B;
+  --print: #EEF4F8;
+  --ink: #EEF4F8;
+  --ink-2: #C2D1DE;
+  --ink-muted: #89A0B3;
+  --rule: #213344;
+  --rule-2: #354E65;
+
+  /* 30% — Luminous Sea-Glass Teal & Deep Marine Anchor */
+  --brand: #3BC2B8;
+  --brand-hover: #53D4CA;
+  --brand-ink: #06181D;
+  --brand-soft: #132E38;
+  --brand-surface: #112630;
+  --brand-banner: #10323F;
+  --brand-banner-ink: #EEF6F9;
+  --brand-banner-muted: #9DC1CE;
+  --board: #143644;
+  --board-type: #EEF6F9;
+  --footer-bg: #070E14;
+  --footer-ink: #EEF4F8;
+  --footer-muted: #8CA3B5;
+
+  /* 10% — Jewel Warm Coral Accent */
+  --signal: #C94127;
+  --signal-hover: #DA4E33;
+  --signal-ink: #FFFFFF;
+  --signal-deep: #FF866B;
+  --signal-soft: #351B18;
+  --paid: #FF866B;
+  --focus: #3BC2B8;
+
+  /* Semantic Status Tokens */
+  --error: #F87171;
+  --error-bg: #341619;
+  --success: #4ADE97;
+  --success-bg: #122E22;
+  --warning: #FBBF49;
+  --warning-bg: #302310;
+  --info: #60BDF8;
+  --info-bg: #12283A;
+
+  /* Clinical Shift Fallbacks */
+  --shift-default-bg: #122C3D;
+  --shift-default-fg: #7DD3FC;
+  --shift-alt-bg: #332512;
+  --shift-alt-fg: #FCD34D;
+  --shift-night-bg: #261C40;
+  --shift-night-fg: #C4B5FD;
+
+  --scrim: rgba(4, 9, 14, 0.72);
+  --scrollbar-thumb: rgba(141, 169, 194, 0.28);
+  --scrollbar-thumb-hover: rgba(168, 195, 218, 0.48);
+
+  --shadow-card-val: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -14px rgba(0, 0, 0, 0.55);
+  --shadow-popover-val: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--rule);
+  --shadow-modal-val: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 24px 60px -14px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--rule);
+  --edge-stock: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px var(--rule);
+  --cast-stock: 0 16px 36px -14px rgba(0, 0, 0, 0.65);
+  --cast-stock-lift: 0 22px 44px -14px rgba(0, 0, 0, 0.75);
+  --press-groove: inset 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--rule);
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+    --section-gap-l: 120px;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --section-gap-s: 56px;
+    --section-gap: 72px;
+    --section-gap-l: 96px;
+    --gap-columns: 16px;
+  }
+}

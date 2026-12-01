@@ -252,6 +252,7 @@ export const getWeekRoster = async (
         days: weekDays.map((d) => d.toISOString().split('T')[0]),
       },
       shiftTypes,
+      assignments,
       matrix,
       leaves: approvedLeaves,
       conflicts,

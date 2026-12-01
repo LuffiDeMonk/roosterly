@@ -11,7 +11,8 @@ import {
   useRemoveAssignmentMutation,
 } from '@/hooks/queries/use-roster';
 import { Clock, Trash2, Repeat, Check, User, Lock, CalendarOff } from 'lucide-react';
-import type { ShiftType, Assignment } from '@/types';
+import type { ShiftType, Assignment, RosterStatus } from '@/types';
+import { formatTimeRange12Hr, isAssignmentSwappable } from '@/lib/roster-utils';
 
 interface ShiftAssignmentDialogProps {
   open: boolean;
@@ -24,6 +25,7 @@ interface ShiftAssignmentDialogProps {
   currentAssignment?: Assignment;
   leave?: { leaveType: string; reason?: string; startDate?: string; endDate?: string } | null;
   shiftTypes: ShiftType[];
+  rosterStatus?: RosterStatus;
   isSupervisor: boolean;
   isSelf: boolean;
   onRequestSwap?: (assignmentId: string) => void;
@@ -40,6 +42,7 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
   currentAssignment,
   leave,
   shiftTypes,
+  rosterStatus,
   isSupervisor,
   isSelf,
   onRequestSwap,
@@ -106,28 +109,28 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
       onCancel={() => onOpenChange(false)}
       title={
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary">
+          <div className="p-2 rounded-[var(--radius-input)] bg-paper-2 border border-rule text-foreground">
             <User className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-base font-bold text-foreground">
+            <div className="text-base font-semibold text-foreground">
               {employeeName}
             </div>
-            <div className="text-xs font-normal text-muted-foreground flex items-center gap-1.5">
+            <div className="text-xs font-normal text-ink-muted flex items-center gap-1.5">
               <span>{formattedDate}</span>
-              <span>•</span>
+              <span>·</span>
               {isPast ? (
-                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                <span className="inline-flex items-center gap-1 text-warning font-medium">
                   <Lock className="h-3 w-3" />
                   Past Date (Locked)
                 </span>
               ) : isToday ? (
-                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                <span className="inline-flex items-center gap-1 text-warning font-medium">
                   <Lock className="h-3 w-3" />
                   Today (Locked)
                 </span>
               ) : isOnLeave ? (
-                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                <span className="inline-flex items-center gap-1 text-warning font-medium">
                   <CalendarOff className="h-3 w-3" />
                   Staff is on leave
                 </span>
@@ -171,8 +174,8 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
       <div className="space-y-4 py-1">
         {/* On Leave Notice */}
         {isOnLeave && (
-          <div className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-300">
-            <CalendarOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-card)] border border-warning/35 bg-warning-bg text-xs text-foreground">
+            <CalendarOff className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold">Staff is on leave: </span>
               <span>
@@ -184,8 +187,8 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
 
         {/* Past or Today Date Locked Notice */}
         {(isPast || isToday) && (
-          <div className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-300">
-            <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-card)] border border-warning/35 bg-warning-bg text-xs text-foreground">
+            <Lock className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold">
                 {isPast ? 'Past Date (Locked): ' : 'Today (Locked): '}
@@ -201,29 +204,29 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
 
         {/* Current Assignment Status */}
         {currentShift ? (
-          <div className="flex items-center justify-between p-3 rounded-xl border border-border/80 bg-muted/20">
+          <div className="flex items-center justify-between p-3 rounded-[var(--radius-card)] border border-border bg-paper-2">
             <div className="space-y-0.5">
-              <span className="text-[11px] text-muted-foreground uppercase font-semibold">
-                Currently Assigned
+              <span className="text-xs text-muted-foreground font-semibold">
+                Currently assigned
               </span>
               <div className="flex items-center gap-2">
                 <Badge
                   variant="secondary"
-                  className="text-xs font-bold"
+                  className="text-xs font-semibold"
                   style={{
-                    backgroundColor: currentShift.colorBg || '#E0F2FE',
-                    color: currentShift.colorText || '#0369A1',
+                    backgroundColor: currentShift.colorBg || 'var(--shift-default-bg)',
+                    color: currentShift.colorText || 'var(--shift-default-fg)',
                   }}
                 >
-                  {currentShift.shortCode} • {currentShift.name}
+                  {currentShift.shortCode} ({currentShift.name})
                 </Badge>
-                <span className="text-xs text-muted-foreground font-mono">
-                  {currentShift.startTime}–{currentShift.endTime}
+                <span className="text-xs text-muted-foreground font-mono fig">
+                  {formatTimeRange12Hr(currentShift.startTime, currentShift.endTime)}
                 </span>
               </div>
             </div>
 
-            {isSelf && onRequestSwap && currentAssignment && !isPast && (
+            {isSelf && onRequestSwap && currentAssignment && isAssignmentSwappable(currentAssignment, rosterStatus) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -231,7 +234,7 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
                   onOpenChange(false);
                   onRequestSwap(currentAssignment._id);
                 }}
-                className="text-xs gap-1.5 h-8 border-primary/30 text-primary hover:bg-primary/5"
+                className="text-xs gap-1.5 h-8 border-signal/35 text-signal-deep hover:bg-signal-soft/70"
               >
                 <Repeat className="h-3.5 w-3.5" />
                 Swap Shift
@@ -239,7 +242,7 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-3 rounded-xl border border-dashed border-border/70 text-center text-xs text-muted-foreground">
+          <div className="p-3 rounded-[var(--radius-card)] border border-dashed border-border text-center text-xs text-muted-foreground">
             {isPast
               ? 'No shift was scheduled for this day (Past Date).'
               : isToday
@@ -255,8 +258,8 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
               {currentShift ? 'Change Shift Template' : 'Assign Shift Template'}
             </Label>
             {shiftTypes.length === 0 ? (
-              <div className="p-4 text-center border border-dashed rounded-xl bg-muted/20 text-xs text-muted-foreground">
-                No shift templates defined for this ward yet. Use the "Shift Template" button on the Weekly Roster to create one or load standard shifts.
+              <div className="p-4 text-center border border-dashed rounded-[var(--radius-card)] bg-paper-2 text-xs text-muted-foreground">
+                No shift templates defined for this ward yet. Use “Add Template” in the Shift Templates legend on the Weekly Roster to create one or load standard shifts.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -273,19 +276,19 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
                         handleSave(st._id);
                       }}
                       disabled={setMutation.isPending}
-                      className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
+                      className={`flex items-center justify-between p-3 rounded-[var(--radius-input)] border text-left transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'border-primary ring-1 ring-primary bg-primary/5'
-                          : 'border-border/70 hover:border-border hover:bg-muted/40'
+                          ? 'border-brand bg-brand-soft/65 font-medium ring-1 ring-brand/25'
+                          : 'border-border hover:border-brand/40 hover:bg-brand-surface'
                       }`}
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span
-                            className="text-[11px] font-bold px-1.5 py-0.5 rounded"
+                            className="text-xs font-semibold px-1.5 py-0.5 rounded-[4px]"
                             style={{
-                              backgroundColor: st.colorBg || '#E0F2FE',
-                              color: st.colorText || '#0369A1',
+                              backgroundColor: st.colorBg || 'var(--shift-default-bg)',
+                              color: st.colorText || 'var(--shift-default-fg)',
                             }}
                           >
                             {st.shortCode}
@@ -294,12 +297,12 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
                             {st.name}
                           </span>
                         </div>
-                        <div className="text-[11px] text-muted-foreground font-mono flex items-center gap-1">
+                        <div className="text-xs text-muted-foreground font-mono fig flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          <span>{st.startTime}–{st.endTime}</span>
+                          <span>{formatTimeRange12Hr(st.startTime, st.endTime)}</span>
                         </div>
                       </div>
-                      {isCurrent && <Check className="h-4 w-4 text-primary shrink-0" />}
+                      {isCurrent && <Check className="h-4 w-4 text-brand shrink-0" />}
                     </button>
                   );
                 })}
@@ -314,16 +317,16 @@ export const ShiftAssignmentDialog: React.FC<ShiftAssignmentDialogProps> = ({
               <Input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Charge Nurse duties, Triage station..."
+                placeholder="e.g. Charge Nurse duties, Triage station…"
               />
             </div>
           </div>
         ) : isSupervisor && isOnLeave ? (
-          <div className="p-3 rounded-xl border border-dashed border-amber-500/30 bg-amber-500/5 text-center text-xs text-amber-700 dark:text-amber-400 font-medium">
+          <div className="p-3 rounded-[var(--radius-input)] border border-dashed border-warning/40 bg-warning-bg text-center text-xs text-warning font-medium">
             Shift assignments are disabled because this staff member is on approved leave.
           </div>
         ) : isSupervisor && (isPast || isToday) ? (
-          <div className="p-3 rounded-xl border border-dashed border-border/60 bg-muted/20 text-center text-xs text-muted-foreground">
+          <div className="p-3 rounded-[var(--radius-card)] border border-dashed border-border bg-paper-2 text-center text-xs text-muted-foreground">
             {isToday
               ? 'Shift template assignment and editing is disabled for today. Only future dates can be scheduled.'
               : 'Shift template assignment and editing is disabled for past dates.'}

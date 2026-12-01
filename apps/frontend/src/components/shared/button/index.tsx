@@ -9,46 +9,46 @@ import { Spinner } from "@/components/shared/spinner";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all duration-150 ease-out outline-none select-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-primary/20 disabled:pointer-events-none disabled:opacity-40 [&>svg]:size-4 [&>svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out select-none active:translate-y-px focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55 disabled:cursor-not-allowed [&>svg]:size-4 [&>svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:brightness-105 active:brightness-95 shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+          "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[inset_0_1px_0_rgba(255,255,255,0.16),var(--shadow-card)]",
+        accent:
+          "bg-signal text-signal-ink hover:bg-signal-hover shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-6px_color-mix(in_oklab,var(--signal)_50%,transparent)]",
         secondary:
-          "bg-zinc-100 text-zinc-900 hover:bg-zinc-200/80 active:bg-zinc-200 border border-black/[0.04] dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700/80 dark:border-white/[0.06]",
+          "bg-paper-2 text-ink-2 hover:bg-paper-3 hover:text-ink border border-border",
         tinted:
-          "bg-primary/10 text-primary hover:bg-primary/15 active:bg-primary/20 dark:bg-primary/20 dark:hover:bg-primary/25",
+          "bg-brand-soft text-brand hover:bg-brand-soft/80 border border-brand/20",
         outline:
-          "border border-black/10 dark:border-white/15 bg-background/50 backdrop-blur-sm text-foreground hover:bg-muted active:bg-muted/80",
+          "border border-input bg-card text-foreground hover:border-brand/45 hover:bg-brand-surface active:bg-paper-3 shadow-[0_1px_2px_rgba(14,27,38,0.04)]",
         ghost:
-          "text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:bg-black/[0.08] dark:active:bg-white/[0.1]",
+          "text-foreground hover:bg-brand-soft/60 hover:text-brand active:bg-brand-soft",
         destructive:
-          "bg-destructive text-destructive-foreground hover:brightness-105 active:brightness-95 shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+          "bg-destructive text-destructive-foreground hover:opacity-95 shadow-[var(--shadow-card)]",
         "destructive-tinted":
-          "bg-destructive/10 text-destructive hover:bg-destructive/15 active:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/25",
+          "bg-error-bg text-error hover:opacity-90 border border-error/25",
         glass:
-          "backdrop-blur-xl bg-white/70 dark:bg-zinc-900/70 border border-white/30 dark:border-white/10 shadow-[0_2px_8px_rgba(0,0,0,0.06)] hover:bg-white/90 dark:hover:bg-zinc-900/90 text-foreground",
-        link:
-          "text-primary underline-offset-4 hover:underline p-0 h-auto font-normal active:scale-100",
-        text:
-          "text-primary hover:opacity-80 p-0 h-auto font-medium active:scale-100",
+          "coral-stock text-foreground hover:bg-brand-surface",
+        link: "text-brand hover:text-brand-hover underline-offset-4 hover:underline p-0 h-auto font-medium active:translate-y-0",
+        text: "text-signal-deep hover:opacity-80 p-0 h-auto font-medium active:translate-y-0",
       },
       size: {
-        default: "h-11 px-4 text-sm rounded-xl", // Apple 44px HIG target
-        sm: "h-9 px-3 text-xs rounded-lg",
-        lg: "h-12 px-6 text-base rounded-xl",
-        icon: "size-11 p-0 rounded-xl", // Apple 44px hit region
-        "icon-sm": "size-9 p-0 rounded-lg",
-        pill: "h-11 px-5 rounded-full text-sm",
-        "pill-sm": "h-9 px-3.5 rounded-full text-xs",
+        default: "h-11 px-4 text-sm rounded-[var(--radius-stock)]",
+        sm: "h-9 px-3 text-xs rounded-[var(--radius-input)]",
+        lg: "h-12 px-6 text-base rounded-[var(--radius-stock)]",
+        icon: "size-11 p-0 rounded-[var(--radius-stock)]",
+        "icon-sm": "size-9 p-0 rounded-[var(--radius-input)]",
+        pill: "h-11 px-5 rounded-[var(--radius-stock)] text-sm",
+        "pill-sm": "h-9 px-3.5 rounded-[var(--radius-input)] text-xs",
       },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
     },
-  }
+  },
 );
 
 export interface ButtonProps
@@ -79,11 +79,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       ...props
     },
-    ref
+    ref,
   ) => {
     const Component = asChild ? Slot : "button";
-    const effectiveStartIcon = startIcon || (iconPosition === "left" ? icon : undefined);
-    const effectiveEndIcon = endIcon || (iconPosition === "right" ? icon : undefined);
+    const effectiveStartIcon =
+      startIcon || (iconPosition === "left" ? icon : undefined);
+    const effectiveEndIcon =
+      endIcon || (iconPosition === "right" ? icon : undefined);
 
     if (asChild) {
       return (
@@ -105,9 +107,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {loading ? (
-          <Spinner size="sm" className="size-4 animate-spin text-current" />
+          <Spinner size="sm" className="size-4 text-current" />
         ) : (
-          effectiveStartIcon && <span className="inline-flex shrink-0">{effectiveStartIcon}</span>
+          effectiveStartIcon && (
+            <span className="inline-flex shrink-0">{effectiveStartIcon}</span>
+          )
         )}
         {children}
         {!loading && effectiveEndIcon && (
@@ -115,6 +119,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
       </button>
     );
-  }
+  },
 );
 Button.displayName = "Button";

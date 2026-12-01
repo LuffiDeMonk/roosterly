@@ -124,7 +124,7 @@ function DrawerOverlay({
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/40 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+        "fixed inset-0 z-[400] bg-scrim data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         className
       )}
       {...props}
@@ -166,7 +166,7 @@ const DrawerContent = forwardRef<
           ref={ref}
           data-slot="drawer-content"
           className={cn(
-            "fixed z-50 flex flex-col bg-card text-foreground shadow-xl",
+            "fixed z-[400] flex flex-col bg-card text-foreground shadow-xl",
             direction === "bottom" &&
               "inset-x-0 bottom-0 mt-24 rounded-t-[24px] border-t border-border",
             direction === "top" &&

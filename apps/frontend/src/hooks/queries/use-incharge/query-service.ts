@@ -32,6 +32,7 @@ export const inChargeQueries = {
           pendingSwapsCount: pendingRes.data?.pendingSwapsCount || 0,
           pendingMembersCount: pendingRes.data?.pendingMembersCount || 0,
           pendingMembers: pendingRes.data?.pendingMembers || [],
+          pendingSwaps: pendingRes.data?.pendingSwaps || [],
         };
       },
       enabled: !!teamId && !!date,

@@ -107,7 +107,7 @@ export const getPendingSupervisorActions = async (
       Membership.find({ teamId, status: 'PENDING' })
         .populate('userId', 'name email avatar roles')
         .sort({ createdAt: -1 }),
-      SwapRequest.find({ teamId, status: 'PENDING_APPROVAL' })
+      SwapRequest.find({ teamId, status: { $in: ['PENDING_APPROVAL', 'ACCEPTED'] } })
         .populate('requesterId', 'name email avatar roles')
         .populate('targetUserId', 'name email avatar roles')
         .populate({

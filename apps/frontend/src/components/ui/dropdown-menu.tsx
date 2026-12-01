@@ -8,7 +8,13 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const DropdownMenu = DropdownMenuPrimitive.Root;
+// Default to non-modal so opening a dropdown never locks body scroll or shifts layout.
+export const DropdownMenu = ({
+  modal = false,
+  ...props
+}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root modal={modal} {...props} />
+);
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
@@ -45,7 +51,7 @@ export const DropdownMenuSubContent = forwardRef<
     ref={ref}
     data-slot="dropdown-sub-content"
     className={cn(
-      "z-50 min-w-[9rem] overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-card/90 dark:bg-zinc-900/90 p-1.5 text-foreground shadow-[0_16px_40px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)] backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+      "z-[450] min-w-[9rem] overflow-hidden rounded-[var(--radius-card)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)] duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
       className
     )}
     {...props}
@@ -63,7 +69,7 @@ export const DropdownMenuContent = forwardRef<
       sideOffset={sideOffset}
       data-slot="dropdown-content"
       className={cn(
-        "z-50 min-w-[11rem] overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-card/90 dark:bg-zinc-900/90 p-1.5 text-foreground shadow-[0_16px_40px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)] backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "z-[450] min-w-[11rem] overflow-hidden rounded-[var(--radius-card)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)] duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
       {...props}
@@ -83,8 +89,8 @@ export const DropdownMenuItem = forwardRef<
     ref={ref}
     data-slot="dropdown-item"
     className={cn(
-      "relative flex cursor-pointer select-none items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
-      danger && "text-destructive focus:bg-destructive focus:text-white",
+      "relative flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-input)] px-2.5 py-1.5 text-sm font-medium outline-none transition-colors focus:bg-brand-soft focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+      danger && "text-destructive focus:bg-error-bg focus:text-error",
       inset && "pl-8",
       className
     )}
@@ -101,7 +107,7 @@ export const DropdownMenuCheckboxItem = forwardRef<
     ref={ref}
     data-slot="dropdown-checkbox-item"
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-xl py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-default select-none items-center rounded-[var(--radius-input)] py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-brand-soft focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     checked={checked}
@@ -125,7 +131,7 @@ export const DropdownMenuRadioItem = forwardRef<
     ref={ref}
     data-slot="dropdown-radio-item"
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-xl py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-primary focus:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-default select-none items-center rounded-[var(--radius-input)] py-1.5 pl-8 pr-2.5 text-sm font-medium outline-none transition-colors focus:bg-brand-soft focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
@@ -150,7 +156,7 @@ export const DropdownMenuLabel = forwardRef<
     ref={ref}
     data-slot="dropdown-label"
     className={cn(
-      "px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none",
+      "px-2.5 py-1.5 text-xs font-semibold text-muted-foreground select-none",
       inset && "pl-8",
       className
     )}
@@ -175,7 +181,7 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 export const DropdownMenuShortcut = ({ className, ...props }: HTMLAttributes<HTMLSpanElement>) => {
   return (
     <span
-      className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)}
+      className={cn("ml-auto text-xs text-muted-foreground fig", className)}
       {...props}
     />
   );

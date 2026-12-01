@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { getBrowserCookie, setBrowserCookie } from '@/store/storage-utils';
+import { createSingletonContext } from './create-singleton-context';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -8,16 +10,26 @@ interface ThemeContextType {
   resolvedTheme: 'light' | 'dark';
 }
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const ThemeContext = createSingletonContext<ThemeContextType>('roosterly.ThemeContext');
 
-const THEME_STORAGE_KEY = 'roosterly-ui-theme';
+const THEME_COOKIE_KEY = 'roosterly-ui-theme';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'system';
     try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-      return stored && ['light', 'dark', 'system'].includes(stored) ? stored : 'system';
+      const fromCookie = getBrowserCookie(THEME_COOKIE_KEY) as Theme | null;
+      if (fromCookie && ['light', 'dark', 'system'].includes(fromCookie)) {
+        return fromCookie;
+      }
+      // Migrate any legacy localStorage theme preference to browser cookie once
+      const legacy = localStorage.getItem(THEME_COOKIE_KEY) as Theme | null;
+      if (legacy && ['light', 'dark', 'system'].includes(legacy)) {
+        setBrowserCookie(THEME_COOKIE_KEY, legacy);
+        localStorage.removeItem(THEME_COOKIE_KEY);
+        return legacy;
+      }
+      return 'system';
     } catch {
       return 'system';
     }
@@ -59,10 +71,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
+    setBrowserCookie(THEME_COOKIE_KEY, newTheme);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-    } catch (e) {
-      console.error('Failed to store theme in localStorage', e);
+      localStorage.removeItem(THEME_COOKIE_KEY);
+    } catch {
+      // ignore legacy cleanup error
     }
     setThemeState(newTheme);
   };

@@ -47,9 +47,9 @@ export interface RosterWeekData {
   success: boolean;
   roster: RosterSummary | null;
   shiftTypes: ShiftType[];
-  members: Record<string, unknown>[];
+  members?: Record<string, unknown>[];
   matrix?: RosterMatrixRow[];
-  assignments: Assignment[];
+  assignments?: Assignment[];
   leaves?: LeaveRequest[];
   conflicts?: ShiftConflict[];
 }

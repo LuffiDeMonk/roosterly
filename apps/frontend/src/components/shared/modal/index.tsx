@@ -27,7 +27,7 @@ export const DialogOverlay = forwardRef<
     ref={ref}
     data-slot="dialog-overlay"
     className={cn(
-      "fixed inset-0 z-50 bg-black/40 backdrop-blur-md duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-[400] bg-scrim duration-200 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-reduce:animate-none",
       className
     )}
     {...props}
@@ -61,14 +61,14 @@ export const DialogContent = forwardRef<
         props.onInteractOutside?.(e);
       }}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 origin-center gap-5 rounded-[24px] sm:rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] bg-card/95 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_24px_60px_rgba(0,0,0,0.18),0_1px_3px_rgba(0,0,0,0.06)] duration-200 ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "fixed left-1/2 top-1/2 z-[400] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 origin-center gap-5 rounded-[var(--radius-card)] bg-card p-6 sm:p-7 shadow-[var(--shadow-modal)] duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95 motion-reduce:animate-none",
         className
       )}
       {...props}
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-full bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 text-muted-foreground hover:text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none">
+        <DialogPrimitive.Close className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-full bg-paper-2 hover:bg-paper-3 text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:pointer-events-none">
           <X className="size-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>
@@ -306,7 +306,7 @@ const ModalBase = forwardRef<ModalRef, ModalProps>(
       <Dialog open={effectiveOpen} onOpenChange={handleOpenChange}>
         <DialogContent
           className={cn(
-            "flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[85vh] w-[calc(100%-2rem)] sm:w-full sm:max-w-none gap-0 overflow-hidden rounded-[24px] sm:rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] bg-card/95 p-6 sm:p-7 shadow-[0_24px_60px_rgba(0,0,0,0.18),0_1px_3px_rgba(0,0,0,0.06)] backdrop-blur-2xl",
+            "flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[85dvh] w-[calc(100%-2rem)] sm:w-full sm:max-w-none gap-0 overflow-hidden rounded-[var(--radius-card)] bg-card p-6 sm:p-7 shadow-[var(--shadow-modal)]",
             className
           )}
           style={widthStyle}
@@ -350,7 +350,7 @@ const ModalBase = forwardRef<ModalRef, ModalProps>(
           {footer === undefined ? (
             <DialogFooter
               className={cn(
-                "shrink-0 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] gap-2 sm:gap-2",
+                "shrink-0 pt-4 border-t border-border gap-2 sm:gap-2",
                 footerClassName
               )}
             >
@@ -382,7 +382,7 @@ const ModalBase = forwardRef<ModalRef, ModalProps>(
           ) : footer !== null ? (
             <DialogFooter
               className={cn(
-                "shrink-0 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] w-full",
+                "shrink-0 pt-4 border-t border-rule w-full",
                 footerClassName
               )}
             >
