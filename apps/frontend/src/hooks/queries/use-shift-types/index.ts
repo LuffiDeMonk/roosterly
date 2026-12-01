@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { inChargeKeys } from '../use-incharge/query-factory';
 import { rosterKeys } from '../use-roster/query-factory';
 import { shiftTypeKeys } from './query-factory';
@@ -30,7 +30,7 @@ export function useCreateShiftTypeMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to create shift template');
+        toast.error(toSafeErrorMessage(data, 'Failed to create shift template'));
       }
     },
     onError: (err) => {
@@ -55,7 +55,7 @@ export function useSeedDefaultShiftTypesMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to load shift templates');
+        toast.error(toSafeErrorMessage(data, 'Failed to load shift templates'));
       }
     },
     onError: (err) => {

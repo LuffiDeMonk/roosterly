@@ -6,13 +6,51 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Extracts a user-facing error message from an Axios or standard Error. */
+function extractStringMessage(value: unknown, depth = 0): string | undefined {
+  if (depth > 4 || value == null) return undefined;
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const nested = extractStringMessage(item, depth + 1);
+      if (nested) return nested;
+    }
+    return undefined;
+  }
+
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return (
+      extractStringMessage(record.message, depth + 1) ||
+      extractStringMessage(record.error, depth + 1) ||
+      extractStringMessage(record.details, depth + 1)
+    );
+  }
+
+  return undefined;
+}
+
+/** Ensures an API response message or error payload always resolves to a safe display string. */
+export function toSafeErrorMessage(value: unknown, fallback: string): string {
+  return extractStringMessage(value) || fallback;
+}
+
+/** Extracts a user-facing error message from an Axios or standard Error as a guaranteed string. */
 export function getApiErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ error?: string; message?: string }>(err)) {
-    return err.response?.data?.error || err.response?.data?.message || err.message || fallback;
+  if (axios.isAxiosError(err)) {
+    return (
+      extractStringMessage(err.response?.data) ||
+      extractStringMessage(err.message) ||
+      fallback
+    );
   }
-  if (err instanceof Error && err.message) {
-    return err.message;
-  }
-  return fallback;
+  return extractStringMessage(err) || fallback;
 }

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useCallback, type ReactNod
 import { useAtom, useSetAtom } from 'jotai';
 import api from '@/api/axios';
 import { queryClient } from '@/lib/query-client';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import type { User, Membership } from '@/types';
 import {
   tokenAtom,
@@ -121,10 +122,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         });
         return { success: true };
       }
-      return { success: false, message: res.data?.message || 'Login failed' };
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Login failed';
-      return { success: false, message: msg };
+      return { success: false, message: toSafeErrorMessage(res.data, 'Login failed') };
+    } catch (err: unknown) {
+      return { success: false, message: getApiErrorMessage(err, 'Login failed') };
     } finally {
       setIsLoading(false);
     }
@@ -142,10 +142,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         });
         return { success: true };
       }
-      return { success: false, message: res.data?.message || 'Registration failed' };
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Registration failed';
-      return { success: false, message: msg };
+      return { success: false, message: toSafeErrorMessage(res.data, 'Registration failed') };
+    } catch (err: unknown) {
+      return { success: false, message: getApiErrorMessage(err, 'Registration failed') };
     } finally {
       setIsLoading(false);
     }

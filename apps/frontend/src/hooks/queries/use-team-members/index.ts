@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { inChargeKeys } from '../use-incharge/query-factory';
 import { rosterKeys } from '../use-roster/query-factory';
 import { teamMemberKeys } from './query-factory';
@@ -34,7 +34,7 @@ export function useUpdateMemberStatusMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to update member status');
+        toast.error(toSafeErrorMessage(data, 'Failed to update member status'));
       }
     },
     onError: (err) => {

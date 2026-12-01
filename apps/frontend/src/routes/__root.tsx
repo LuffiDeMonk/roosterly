@@ -74,7 +74,13 @@ function RootDocument({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased font-sans">
+      <body className="min-h-dvh bg-background text-foreground antialiased font-sans">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-500 focus:px-4 focus:py-2 focus:rounded-md focus:bg-board focus:text-board-type focus:outline-2 focus:outline-focus"
+        >
+          Skip to content
+        </a>
         {children}
         <Scripts />
       </body>

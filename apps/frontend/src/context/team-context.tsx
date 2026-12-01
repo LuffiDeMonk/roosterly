@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import api from '@/api/axios';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { useAuth } from './auth-context';
 import type { Team, MembershipRole } from '@/types';
 import {
@@ -105,11 +106,11 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const res = await api.post('/api/teams/join', { code: code.trim().toUpperCase() });
       if (res.data?.team || res.data?.membership || res.data?.success) {
         await refreshTeams();
-        return { success: true, message: res.data.message || 'Joined ward team successfully' };
+        return { success: true, message: toSafeErrorMessage(res.data, 'Joined ward team successfully') };
       }
-      return { success: false, message: res.data?.message || 'Failed to join ward team' };
-    } catch (err: any) {
-      return { success: false, message: err.response?.data?.message || err.message || 'Error joining ward team' };
+      return { success: false, message: toSafeErrorMessage(res.data, 'Failed to join ward team') };
+    } catch (err: unknown) {
+      return { success: false, message: getApiErrorMessage(err, 'Error joining ward team') };
     }
   };
 
@@ -123,11 +124,11 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (newTeam) {
         await refreshTeams();
         handleSetCurrentTeam(newTeam);
-        return { success: true, team: newTeam, message: res.data?.message || 'Ward team created successfully' };
+        return { success: true, team: newTeam, message: toSafeErrorMessage(res.data, 'Ward team created successfully') };
       }
-      return { success: false, message: res.data?.message || 'Failed to create ward team' };
-    } catch (err: any) {
-      return { success: false, message: err.response?.data?.message || err.message || 'Error creating ward team' };
+      return { success: false, message: toSafeErrorMessage(res.data, 'Failed to create ward team') };
+    } catch (err: unknown) {
+      return { success: false, message: getApiErrorMessage(err, 'Error creating ward team') };
     }
   };
 

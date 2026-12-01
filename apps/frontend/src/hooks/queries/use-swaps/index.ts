@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { inChargeKeys } from '../use-incharge/query-factory';
 import { rosterKeys } from '../use-roster/query-factory';
 import { swapKeys } from './query-factory';
@@ -27,11 +27,33 @@ export function useClaimSwapMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to claim shift');
+        toast.error(toSafeErrorMessage(data, 'Failed to claim shift'));
       }
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, 'Error claiming shift'));
+    },
+  });
+}
+
+export function useDeclineSwapMutation(teamId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...swapQueries.declineSwapMutationOptions(),
+    onSuccess: (data) => {
+      if (data?.swap || data?.success) {
+        toast.success('Shift swap offer declined.');
+        queryClient.invalidateQueries({ queryKey: swapKeys.all });
+        queryClient.invalidateQueries({
+          queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
+        });
+      } else {
+        toast.error(toSafeErrorMessage(data, 'Failed to decline swap offer'));
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Error declining swap offer'));
     },
   });
 }
@@ -56,7 +78,7 @@ export function useReviewSwapMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Review failed');
+        toast.error(toSafeErrorMessage(data, 'Review failed'));
       }
     },
     onError: (err) => {
@@ -78,7 +100,7 @@ export function useCreateSwapMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to create swap request');
+        toast.error(toSafeErrorMessage(data, 'Failed to create swap request'));
       }
     },
     onError: (err) => {
@@ -100,7 +122,7 @@ export function useCancelSwapMutation(teamId?: string) {
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
       } else {
-        toast.error(data?.message || 'Failed to cancel swap request');
+        toast.error(toSafeErrorMessage(data, 'Failed to withdraw swap request'));
       }
     },
     onError: (err) => {

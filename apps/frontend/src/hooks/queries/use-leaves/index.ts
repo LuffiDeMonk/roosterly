@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { inChargeKeys } from '../use-incharge/query-factory';
 import { rosterKeys } from '../use-roster/query-factory';
 import { leaveKeys } from './query-factory';
@@ -25,7 +25,7 @@ export function useCreateLeaveMutation(teamId?: string) {
         toast.success('Leave request submitted to unit supervisors for review.');
         queryClient.invalidateQueries({ queryKey: leaveKeys.all });
       } else {
-        toast.error(data?.message || 'Failed to submit leave request');
+        toast.error(toSafeErrorMessage(data, 'Failed to submit leave request'));
       }
     },
     onError: (err) => {
@@ -46,7 +46,7 @@ export function useReviewLeaveMutation() {
         queryClient.invalidateQueries({ queryKey: rosterKeys.all });
         queryClient.invalidateQueries({ queryKey: inChargeKeys.all });
       } else {
-        toast.error(data?.message || 'Failed to review leave request');
+        toast.error(toSafeErrorMessage(data, 'Failed to review leave request'));
       }
     },
     onError: (err) => {

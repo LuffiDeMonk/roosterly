@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
+import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { availabilityKeys } from './query-factory';
 import { availabilityQueries } from './query-service';
 
@@ -22,7 +22,7 @@ export function useUpdateAvailabilityMutation() {
         toast.success('Availability and working shift preferences saved.');
         queryClient.invalidateQueries({ queryKey: availabilityKeys.all });
       } else {
-        toast.error(data?.message || 'Failed to update availability');
+        toast.error(toSafeErrorMessage(data, 'Failed to update availability'));
       }
     },
     onError: (err) => {
