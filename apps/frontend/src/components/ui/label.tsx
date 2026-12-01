@@ -8,7 +8,7 @@ export const labelVariants = cva(
     variants: {
       variant: {
         default: "text-foreground",
-        uppercase: "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+        uppercase: "text-xs font-semibold text-muted-foreground",
         muted: "text-muted-foreground",
         destructive: "text-destructive",
       },

@@ -1,4 +1,4 @@
-import { useRef, useEffect, forwardRef, type ComponentPropsWithRef } from "react";
+import { useRef, useEffect, forwardRef, type ComponentPropsWithRef, type Ref } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { ChevronDown, X, Check } from "lucide-react";
 import { FIELD_SIZE_CLASSES, type FieldSize } from "@/components/shared/field-size";
@@ -26,7 +26,7 @@ function ComboboxTrigger({
     <ComboboxPrimitive.Trigger
       data-slot="combobox-trigger"
       className={cn(
-        "flex w-full items-center justify-between border border-input bg-card text-foreground transition-all hover:border-black/20 dark:hover:border-white/20 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex w-full items-center justify-between border border-input bg-card text-foreground shadow-[0_1px_2px_rgba(14,27,38,0.03)] transition-colors hover:border-brand/50 outline-2 outline-transparent outline-offset-[-3px] focus-visible:outline-focus focus-visible:border-focus disabled:cursor-not-allowed disabled:opacity-55",
         sizeClasses,
         className
       )}
@@ -59,26 +59,42 @@ function ComboboxInput({
   disabled = false,
   showTrigger = false,
   showClear = false,
+  size = "default",
+  wrapperRef,
   ...props
-}: ComboboxPrimitive.Input.Props & {
+}: Omit<ComboboxPrimitive.Input.Props, "size"> & {
   showTrigger?: boolean;
   showClear?: boolean;
+  size?: FieldSize;
+  wrapperRef?: Ref<HTMLDivElement>;
 }) {
+  const sizeClasses = FIELD_SIZE_CLASSES[size] || FIELD_SIZE_CLASSES.default;
+
   return (
     <div
+      ref={wrapperRef}
       className={cn(
-        "relative flex h-11 w-full items-center rounded-xl border border-input bg-secondary px-3 text-sm text-foreground transition-all focus-within:border-primary focus-within:ring-0 dark:bg-card",
+        "relative flex w-full items-center gap-1.5 border border-input bg-card text-foreground shadow-[0_1px_2px_rgba(14,27,38,0.03)] transition-colors hover:border-brand/50 outline-2 outline-transparent outline-offset-[-3px] has-[:focus-visible]:outline-focus has-[:focus-visible]:border-focus",
+        sizeClasses,
+        disabled && "cursor-not-allowed opacity-55",
         className
       )}
     >
       <ComboboxPrimitive.Input
+        data-slot="combobox-input"
         disabled={disabled}
-        className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
+        className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
         {...props}
       />
       {showClear && <ComboboxClear disabled={disabled} />}
       {showTrigger && (
-        <ComboboxTrigger className="h-auto w-auto border-none bg-transparent p-0" />
+        <ComboboxPrimitive.Trigger
+          data-slot="combobox-trigger"
+          disabled={disabled}
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:pointer-events-none"
+        >
+          <ChevronDown className="size-4 pointer-events-none" />
+        </ComboboxPrimitive.Trigger>
       )}
       {children}
     </div>
@@ -107,7 +123,7 @@ function ComboboxContent({
         alignOffset={alignOffset}
         anchor={anchor}
         data-slot="combobox-positioner"
-        className="isolate z-[100] pointer-events-auto"
+        className="isolate z-[450] pointer-events-auto"
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
@@ -194,10 +210,10 @@ const ComboboxList = forwardRef<HTMLDivElement, ComboboxPrimitive.List.Props>(
 
     return (
       <ComboboxPrimitive.List
-        ref={(node: any) => {
+        ref={(node: HTMLDivElement | null) => {
           innerRef.current = node;
           if (typeof forwardedRef === "function") forwardedRef(node);
-          else if (forwardedRef) (forwardedRef as any).current = node;
+          else if (forwardedRef) forwardedRef.current = node;
         }}
         data-slot="combobox-list"
         onWheel={(e) => e.stopPropagation()}
@@ -221,7 +237,7 @@ function ComboboxItem({
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-40 pointer-events-auto",
+        "relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-brand-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-40 pointer-events-auto",
         className
       )}
       {...props}
@@ -298,7 +314,7 @@ function ComboboxChips({
     <ComboboxPrimitive.Chips
       data-slot="combobox-chips"
       className={cn(
-        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border border-input bg-secondary px-3 py-1.5 text-sm transition-all focus-within:border-primary focus-within:ring-0 dark:bg-card",
+        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-input)] border border-input bg-card px-3 py-1.5 text-sm transition-colors outline-2 outline-transparent outline-offset-[-3px] has-[:focus-visible]:outline-focus",
         className
       )}
       {...props}
@@ -310,12 +326,13 @@ function ComboboxChip({
   className,
   children,
   showRemove = true,
-  value,
+  value: _value,
   ...props
 }: ComboboxPrimitive.Chip.Props & {
   showRemove?: boolean;
   value?: string;
 }) {
+  void _value;
   return (
     <ComboboxPrimitive.Chip
       data-slot="combobox-chip"

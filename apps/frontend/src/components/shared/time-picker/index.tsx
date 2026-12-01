@@ -280,7 +280,7 @@ function WheelColumn<T extends number | string>({
           "text-sm font-normal text-muted-foreground opacity-25 scale-90";
         if (distance === 0) {
           typographyClass =
-            "text-xl font-medium text-foreground opacity-100 scale-100";
+            "text-xl font-semibold text-brand opacity-100 scale-100";
         } else if (distance === 1) {
           typographyClass =
             "text-base font-normal text-muted-foreground opacity-60 scale-95";
@@ -297,7 +297,7 @@ function WheelColumn<T extends number | string>({
             disabled={isDisabled}
             onClick={() => handleItemClick(idx, item.value, isDisabled)}
             className={cn(
-              "h-10 w-full snap-center flex items-center justify-center transition-all duration-150 cursor-pointer block",
+              "h-10 w-full snap-center flex items-center justify-center transition-[color,opacity,transform] duration-150 cursor-pointer block",
               typographyClass,
               isDisabled && "opacity-15 cursor-not-allowed hover:bg-transparent text-muted-foreground"
             )}
@@ -593,7 +593,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
         placement="bottomLeft"
         disabled={disabled}
         menu={{ items: [] }}
-        overlayClassName="w-auto max-w-none p-0 overflow-visible border border-border shadow-xl rounded-2xl z-[60]"
+        overlayClassName="w-auto max-w-none p-0 overflow-visible border border-border shadow-xl rounded-2xl z-[450]"
         dropdownRender={() => (
           <div
             onClick={(e) => e.stopPropagation()}
@@ -610,7 +610,7 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
               {/* Highlight Bar */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-3 h-10 top-1/2 -translate-y-1/2 rounded-xl bg-muted"
+                className="pointer-events-none absolute inset-x-3 h-10 top-1/2 -translate-y-1/2 rounded-xl bg-brand-soft border border-brand/20"
               />
 
               {/* Gradient Masks */}
@@ -689,11 +689,11 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
           disabled={disabled}
           aria-label={label || placeholder}
           className={cn(
-            "flex w-full items-center justify-between border border-input bg-card/60 dark:bg-white/[0.03] text-left transition-all hover:border-zinc-400 dark:hover:border-zinc-500",
-            "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-0",
-            "disabled:cursor-not-allowed disabled:opacity-40",
+            "flex w-full items-center justify-between border border-input bg-card text-left transition-colors hover:bg-paper-2",
+            "focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px]",
+            "disabled:cursor-not-allowed disabled:opacity-55",
             sizeClasses,
-            error && "border-destructive focus-visible:border-destructive",
+            error && "border-destructive",
             className
           )}
         >

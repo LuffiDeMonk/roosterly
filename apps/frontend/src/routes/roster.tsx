@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@/context/auth-context";
 import { useTeam } from "@/context/team-context";
@@ -34,15 +34,15 @@ import {
   Printer,
   FileSpreadsheet,
   Plus,
-  Sparkles,
   Lock,
   CalendarOff,
 } from "lucide-react";
 import { ShiftAssignmentDialog } from "@/components/roster/shift-assignment-dialog";
-import { CreateSwapDialog } from "@/components/swaps/create-swap-dialog";
 import { CreateShiftTypeDialog } from "@/components/roster/create-shift-type-dialog";
 import { useSeedDefaultShiftTypesMutation } from "@/hooks/queries/use-shift-types";
+import { ProtectedRoute } from "@/components/auth/protected-route";
 import { requireAuth } from "@/lib/auth-guard";
+import { formatTime12Hr, formatTimeRange12Hr } from "@/lib/roster-utils";
 import { cn } from "@/lib/utils";
 import type { ShiftType, Assignment, ShiftConflict } from "@/types";
 
@@ -50,8 +50,16 @@ export const Route = createFileRoute("/roster")({
   beforeLoad: ({ location }) => {
     requireAuth(location.href);
   },
-  component: RosterPage,
+  component: ProtectedRosterRoute,
 });
+
+function ProtectedRosterRoute() {
+  return (
+    <ProtectedRoute loadingMessage="Loading ward schedule…">
+      <RosterPage />
+    </ProtectedRoute>
+  );
+}
 
 interface MemberRow {
   userId: string;
@@ -67,6 +75,7 @@ interface MemberRow {
 export function RosterPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { currentTeam, isSupervisor, isLoading: teamLoading } = useTeam();
+  const navigate = useNavigate();
 
   const [assignmentModal, setAssignmentModal] = useState<{
     open: boolean;
@@ -81,13 +90,6 @@ export function RosterPage() {
     employeeName: "",
     date: "",
     leave: null,
-  });
-
-  const [swapModal, setSwapModal] = useState<{
-    open: boolean;
-    assignmentId?: string;
-  }>({
-    open: false,
   });
 
   // Anchor to current Monday
@@ -288,22 +290,25 @@ export function RosterPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    // Allow dropdown menu portal to finish closing before capturing print layout
+    window.setTimeout(() => {
+      window.print();
+    }, 100);
   };
 
   if (authLoading || (teamLoading && !currentTeam)) {
     return (
-      <div className="container mx-auto max-w-4xl py-24 px-4 text-center flex flex-col items-center justify-center space-y-3">
+      <div className="hm-container py-24 text-center flex flex-col items-center justify-center space-y-3">
         <Spinner size="lg" className="text-primary" />
-        <p className="text-xs text-muted-foreground animate-pulse">Loading ward schedule...</p>
+        <p className="text-xs text-ink-muted">Loading ward schedule…</p>
       </div>
     );
   }
 
   if (!currentTeam) {
     return (
-      <div className="container mx-auto max-w-4xl py-12 px-4 text-center">
-        <div className="p-8 border border-dashed rounded-2xl bg-card">
+      <div className="hm-container py-12 text-center">
+        <div className="p-8 border border-dashed rounded-[var(--radius-card)] bg-card">
           <CalendarIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <h2 className="text-base font-semibold">No Ward Selected</h2>
           <p className="text-xs text-muted-foreground mt-1">
@@ -316,34 +321,40 @@ export function RosterPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div className="hm-container py-6 space-y-5 print:max-w-none print:w-full print:px-0 print:py-0 print:space-y-2">
       {/* Print-only Ward Roster Header */}
-      <div className="hidden print:block mb-4 border-b border-black pb-3">
-        <h1 className="text-xl font-bold tracking-tight text-black">
-          {currentTeam.name} – Weekly Ward Roster
-        </h1>
-        <p className="text-xs text-black/80 mt-1">
-          Schedule Period: {currentWeekLabel} • Status: {rosterStatus} • Ward
-          Access Code: {currentTeam.code}
-        </p>
+      <div className="hidden print:flex print:items-baseline print:justify-between border-b border-rule-2 pb-1.5">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight text-black leading-tight">
+            {currentTeam.name}: Weekly Ward Roster
+          </h1>
+          <div className="text-[11px] text-black leading-tight mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span>Schedule Period: {currentWeekLabel}</span>
+            <span>Status: {rosterStatus}</span>
+            <span>Ward Code: {currentTeam.code}</span>
+          </div>
+        </div>
+        <span className="text-[11px] text-black tabular-nums">
+          Monday to Sunday
+        </span>
       </div>
 
       {/* Top Header & Controls */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {currentTeam.name}
             </h1>
             <Badge
-              variant={rosterStatus === "PUBLISHED" ? "default" : "secondary"}
-              className="text-[10px] uppercase font-semibold"
+              variant={rosterStatus === "PUBLISHED" ? "success" : "accent"}
+              className="text-[11px] font-semibold"
             >
-              {rosterStatus}
+              {rosterStatus === "PUBLISHED" ? "Published" : "Draft"}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Weekly 7-Day Shift Matrix • Monday to Sunday
+          <p className="text-xs text-ink-muted mt-0.5">
+            Weekly 7-Day Shift Matrix · Monday to Sunday
           </p>
         </div>
 
@@ -398,14 +409,14 @@ export function RosterPage() {
                 onClick={handleDownloadCsv}
                 className="text-xs gap-2 py-2"
               >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                <FileSpreadsheet className="h-4 w-4 text-success" />
                 <span>Download CSV</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={handlePrint}
                 className="text-xs gap-2 py-2"
               >
-                <Printer className="h-4 w-4 text-sky-600" />
+                <Printer className="h-4 w-4 text-info" />
                 <span>Print Schedule</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -413,19 +424,8 @@ export function RosterPage() {
 
           {isSupervisor && (
             <Button
-              variant="outline"
               size="sm"
-              onClick={() => setShowCreateShift(true)}
-              className="h-9 text-xs gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Shift Template</span>
-            </Button>
-          )}
-
-          {isSupervisor && (
-            <Button
-              size="sm"
+              variant={rosterStatus === "PUBLISHED" ? "tinted" : "accent"}
               onClick={handlePublish}
               loading={publishMutation.isPending}
               disabled={rosterStatus === "PUBLISHED" || !rosterId}
@@ -442,12 +442,12 @@ export function RosterPage() {
       {conflicts.length > 0 && (
         <Alert
           variant={errorConflicts.length > 0 ? "destructive" : "warning"}
-          className="border shadow-xs print:hidden"
+          className="border print:hidden"
         >
           {errorConflicts.length > 0 ? (
-            <ShieldAlert className="h-5 w-5 mt-0.5 text-red-600 dark:text-red-400 shrink-0" />
+            <ShieldAlert className="h-5 w-5 mt-0.5 text-error shrink-0" />
           ) : (
-            <AlertTriangle className="h-5 w-5 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertTriangle className="h-5 w-5 mt-0.5 text-warning shrink-0" />
           )}
           <div className="flex-1 space-y-1">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -457,7 +457,7 @@ export function RosterPage() {
                   : `${warningConflicts.length} Rest / Shift Warning${warningConflicts.length > 1 ? "s" : ""}`}
                 <Badge
                   variant="outline"
-                  className="text-[10px] uppercase font-mono"
+                  className="text-[11px] tabular-nums"
                 >
                   {conflicts.length} Rules Flagged
                 </Badge>
@@ -485,10 +485,10 @@ export function RosterPage() {
                     className="flex items-start gap-2 text-xs rounded-md bg-background/60 p-2 border border-border/40"
                   >
                     <span
-                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
+                      className={`text-[11px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                         c.severity === "ERROR"
-                          ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                          ? "bg-error-bg text-error"
+                          : "bg-warning-bg text-warning"
                       }`}
                     >
                       {c.type.replace(/_/g, " ")}
@@ -511,12 +511,12 @@ export function RosterPage() {
       )}
 
       {/* Roster Matrix Table */}
-      <Card className="overflow-hidden border border-border/80 shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+      <Card className="overflow-hidden border border-rule p-0 gap-0 print:overflow-visible print:border-black/25 print:shadow-none print:rounded-lg print:p-0 print:gap-0 print:bg-white print:text-black">
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full text-left text-xs border-collapse print:table-fixed print:text-[10px]">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-muted-foreground font-medium">
-                <th className="py-3 px-4 w-48 sticky left-0 bg-muted/90 backdrop-blur-xs z-10 font-semibold text-foreground">
+              <tr className="border-b border-brand/20 bg-brand-surface text-brand font-medium print:bg-black/5 print:text-black print:border-black/25">
+                <th className="py-3 px-4 w-48 sticky left-0 bg-brand-surface z-10 font-semibold text-foreground print:static print:w-40 print:py-1 print:px-2 print:bg-white print:text-black">
                   Staff Member
                 </th>
                 {weekDates.map((date, idx) => {
@@ -525,15 +525,20 @@ export function RosterPage() {
                   const isPast = dateFormatted < todayStr;
                   const headerNode = (
                     <div className="flex flex-col items-center justify-center">
-                      <div className="text-[11px] uppercase tracking-wide">
-                        {date.toLocaleDateString("en-US", {
-                          weekday: "short",
-                        })}
+                      <div className="text-[11px] flex items-center gap-1 print:text-[11px] print:text-black">
+                        <span>
+                          {date.toLocaleDateString("en-US", {
+                            weekday: "short",
+                          })}
+                        </span>
+                        {isToday && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-signal print:hidden" />
+                        )}
                       </div>
                       <div
-                        className={`text-sm font-semibold ${
+                        className={`text-sm font-semibold print:text-xs print:text-black ${
                           isToday
-                            ? "text-primary"
+                            ? "text-brand"
                             : isPast
                               ? "text-muted-foreground/60"
                               : "text-foreground"
@@ -547,20 +552,20 @@ export function RosterPage() {
                   return (
                     <th
                       key={idx}
-                      className={`py-3 px-3 min-w-27.5 text-center border-l border-border/60 ${
+                      className={`py-3 px-3 min-w-27.5 text-center border-l border-rule print:min-w-0 print:py-1 print:px-1 print:border-black/25 print:bg-black/5 print:text-black ${
                         isToday
-                          ? "bg-primary/5 text-primary font-bold"
+                          ? "bg-brand-soft text-brand font-semibold border-t-2 border-t-signal print:border-t-0"
                           : isPast
-                            ? "bg-muted/15 text-muted-foreground/60"
+                            ? "bg-paper-2/70 text-muted-foreground/60"
                             : ""
                       }`}
                     >
                       {isPast ? (
-                        <Tooltip title={`Past date (${dateFormatted}) — historical view`}>
+                        <Tooltip title={`Past date (${dateFormatted}): historical view`}>
                           {headerNode}
                         </Tooltip>
                       ) : isToday ? (
-                        <Tooltip title={`Today (${dateFormatted}) — shifts can only be added for future dates`}>
+                        <Tooltip title={`Today (${dateFormatted}): shifts can only be added for future dates`}>
                           {headerNode}
                         </Tooltip>
                       ) : (
@@ -579,7 +584,7 @@ export function RosterPage() {
                     className="py-12 text-center text-muted-foreground"
                   >
                     No active members in this ward yet. Share the code{" "}
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-mono font-semibold text-foreground">
                       {currentTeam.code}
                     </span>{" "}
                     with staff to populate the schedule.
@@ -589,14 +594,21 @@ export function RosterPage() {
                 members.map((member) => (
                   <tr
                     key={member.userId}
-                    className="border-b border-border/60 hover:bg-muted/30 transition-colors"
+                    className="group border-b border-rule hover:bg-brand-surface/40 transition-colors print:break-inside-avoid print:border-black/25"
                   >
-                    <td className="py-3 px-4 sticky left-0 bg-background/95 backdrop-blur-xs z-10 border-r border-border/40 font-medium text-foreground">
-                      <div className="truncate max-w-42.5">
+                    <td className="py-3 px-4 sticky left-0 bg-card group-hover:bg-brand-surface/40 z-10 border-r border-rule font-medium text-foreground transition-colors print:static print:py-1 print:px-2 print:bg-white print:text-black print:border-black/25">
+                      <div className="truncate max-w-42.5 print:max-w-none print:whitespace-normal print:break-words print:text-[11px] print:leading-tight">
                         {member.name}
                       </div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                        {member.role}
+                      <div
+                        className={cn(
+                          "text-[11px] capitalize print:text-[11px] print:leading-tight print:text-black",
+                          member.role === "SUPERVISOR" || member.role === "ADMIN"
+                            ? "text-brand font-medium"
+                            : "text-ink-muted",
+                        )}
+                      >
+                        {member.role.toLowerCase()}
                       </div>
                     </td>
 
@@ -628,18 +640,20 @@ export function RosterPage() {
                         (c) => c.severity === "WARNING",
                       );
 
-                      const isSelf = member.userId === user?._id;
+                      const isSelf = String(member.userId) === String(user?._id);
                       const canSchedule = isSupervisor && isFuture;
                       const canInteract = !isOnLeave && (canSchedule || (!isPast && isSelf && Boolean(shift)));
 
                       return (
                         <td
                           key={idx}
-                          className={`py-2.5 px-2 text-center border-l border-border/40 align-middle ${
+                          className={`py-2.5 px-2 text-center border-l border-rule align-middle print:py-0.5 print:px-1 print:border-black/25 print:bg-white ${
                             isOnLeave
-                              ? "bg-amber-500/5"
+                              ? "bg-warning-bg/45"
                               : isPast
-                              ? "bg-muted/10"
+                              ? "bg-paper-2/60"
+                              : isToday
+                              ? "bg-brand-surface/45"
                               : ""
                           }`}
                         >
@@ -647,39 +661,39 @@ export function RosterPage() {
                             <Tooltip
                               placement="top"
                               title={
-                                <div className="space-y-1.5 p-0.5 text-left max-w-xs">
-                                  <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-300">
+                                <div className="space-y-1.5 p-0.5 text-left max-w-xs text-board-type">
+                                  <div className="flex items-center gap-1.5 font-semibold text-xs text-board-type">
                                     <CalendarOff className="h-3.5 w-3.5 shrink-0" />
-                                    <span>Staff is in leave</span>
+                                    <span>Staff is on leave</span>
                                   </div>
-                                  <div className="text-[11px] text-zinc-300">
+                                  <div className="text-xs text-board-type/85">
                                     {member.name} is on approved {memberLeave?.leaveType?.toLowerCase()} leave
                                   </div>
                                   {memberLeave?.reason && (
-                                    <div className="text-[10px] text-zinc-400 italic">
+                                    <div className="text-[11px] text-board-type/75 italic">
                                       "{memberLeave.reason}"
                                     </div>
                                   )}
                                   {memberLeave?.startDate && memberLeave?.endDate && (
-                                    <div className="text-[10px] text-zinc-400 border-t border-zinc-700/60 pt-1 font-mono">
-                                      {new Date(memberLeave.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} – {new Date(memberLeave.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                    <div className="text-[11px] text-board-type/80 border-t border-board-type/20 pt-1 tabular-nums">
+                                      {new Date(memberLeave.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} to {new Date(memberLeave.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                                     </div>
                                   )}
-                                  <div className="text-[10px] text-amber-400/90 font-medium pt-0.5 border-t border-zinc-700/40">
+                                  <div className="text-[11px] font-medium pt-0.5 border-t border-board-type/20 text-board-type/90">
                                     Shift assignment disabled
                                   </div>
                                 </div>
                               }
                             >
                               <div
-                                className="flex flex-col items-center justify-center w-full max-w-22.5 mx-auto h-8 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 select-none cursor-not-allowed opacity-90 transition-opacity hover:opacity-100"
+                                className="flex flex-col items-center justify-center w-full max-w-22.5 print:max-w-none mx-auto h-8 print:h-auto print:py-0.5 rounded-[var(--radius-input)] border border-dashed border-warning/45 bg-warning-bg text-warning print:border-black/40 print:bg-white print:text-black select-none cursor-not-allowed opacity-90 print:opacity-100 transition-opacity hover:opacity-100"
                                 aria-disabled="true"
                               >
-                                <div className="flex items-center gap-1 text-[10px] font-bold tracking-tight">
+                                <div className="flex items-center gap-1 text-[11px] font-semibold tracking-tight">
                                   <CalendarOff className="h-3 w-3 shrink-0" />
                                   <span>On Leave</span>
                                 </div>
-                                <span className="text-[8px] opacity-80 capitalize truncate max-w-18 font-medium">
+                                <span className="text-[11px] opacity-85 capitalize truncate max-w-18 print:max-w-none font-medium">
                                   {memberLeave?.leaveType?.toLowerCase()}
                                 </span>
                               </div>
@@ -688,14 +702,14 @@ export function RosterPage() {
                             <Tooltip
                               placement="top"
                               title={
-                                <div className="space-y-1.5 p-0.5 text-left max-w-xs">
-                                  <div className="flex items-center gap-1.5 font-semibold text-xs text-white">
+                                <div className="space-y-1.5 p-0.5 text-left max-w-xs text-board-type">
+                                  <div className="flex items-center gap-1.5 font-semibold text-xs text-board-type">
                                     <span
-                                      className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                      className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
                                       style={{
                                         backgroundColor:
-                                          shift.colorBg || "#E0F2FE",
-                                        color: shift.colorText || "#0369A1",
+                                          shift.colorBg || "var(--shift-default-bg)",
+                                        color: shift.colorText || "var(--shift-default-fg)",
                                       }}
                                     >
                                       {shift.shortCode}
@@ -703,33 +717,33 @@ export function RosterPage() {
                                     <span>{shift.name}</span>
                                   </div>
 
-                                  <div className="text-[11px] text-zinc-300 font-mono flex items-center gap-1">
+                                  <div className="text-xs text-board-type/85 tabular-nums flex items-center gap-1">
                                     <Clock className="h-3 w-3" />
                                     <span>
-                                      {shift.startTime} – {shift.endTime}
+                                      {formatTimeRange12Hr(shift.startTime, shift.endTime, " to ")}
                                     </span>
                                   </div>
 
                                   {isPast ? (
-                                    <div className="flex items-center gap-1 text-[10px] text-amber-300 font-medium pt-0.5">
+                                    <div className="flex items-center gap-1 text-[11px] font-medium pt-0.5 text-board-type/90">
                                       <Lock className="h-3 w-3" />
                                       <span>Locked (Past date)</span>
                                     </div>
                                   ) : isToday && isSupervisor ? (
-                                    <div className="flex items-center gap-1 text-[10px] text-amber-300 font-medium pt-0.5">
+                                    <div className="flex items-center gap-1 text-[11px] font-medium pt-0.5 text-board-type/90">
                                       <Lock className="h-3 w-3" />
                                       <span>Locked (Future dates only)</span>
                                     </div>
                                   ) : null}
 
                                   {cellConflicts.length > 0 && (
-                                    <div className="pt-1 border-t border-zinc-700 space-y-1">
+                                    <div className="pt-1 border-t border-board-type/20 space-y-1">
                                       {cellConflicts.map((c, i) => (
                                         <div
                                           key={i}
-                                          className="flex items-start gap-1 text-[10px] text-red-300"
+                                          className="flex items-start gap-1 text-[11px] rounded px-1.5 py-0.5 bg-error-bg text-error"
                                         >
-                                          <span className="font-bold">⚠️</span>
+                                          <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
                                           <span>{c.message}</span>
                                         </div>
                                       ))}
@@ -737,7 +751,7 @@ export function RosterPage() {
                                   )}
 
                                   {canInteract && (
-                                    <div className="text-[10px] text-zinc-400 pt-0.5 border-t border-zinc-800">
+                                    <div className="text-[11px] text-board-type/75 pt-0.5 border-t border-board-type/20">
                                       {canSchedule ? "Click to edit or trade shift" : "Click to view or trade shift"}
                                     </div>
                                   )}
@@ -759,36 +773,36 @@ export function RosterPage() {
                                     });
                                   }
                                 }}
-                                className={`relative inline-flex flex-col items-center justify-center w-full max-w-22.5 text-left transition-transform ${
+                                className={`relative inline-flex flex-col items-center justify-center w-full max-w-22.5 print:max-w-none text-left transition-opacity ${
                                   canInteract
-                                    ? "cursor-pointer hover:scale-105 active:scale-95"
+                                    ? "cursor-pointer hover:opacity-90 active:opacity-80"
                                     : "cursor-default"
                                 }`}
                               >
-                                <div
-                                  className={`inline-flex flex-col items-center justify-center rounded-lg px-2 py-1 shadow-2xs text-[11px] font-semibold w-full ${
+                                  <div
+                                  className={`inline-flex flex-col items-center justify-center rounded-[var(--radius-input)] px-2 py-1 text-[11px] font-semibold w-full print:px-1 print:py-0.5 print:text-[11px] print:leading-tight print:opacity-100 print:grayscale-0 ${
                                     hasCellError
-                                      ? "ring-2 ring-red-500 ring-offset-1"
+                                      ? "ring-2 ring-error ring-offset-1"
                                       : hasCellWarning
-                                        ? "ring-1 ring-amber-500"
+                                        ? "ring-1 ring-warning"
                                         : ""
                                   } ${isPast ? "opacity-60 grayscale-[25%]" : ""}`}
                                   style={{
-                                    backgroundColor: shift.colorBg || "#E0F2FE",
-                                    color: shift.colorText || "#0369A1",
+                                    backgroundColor: shift.colorBg || "var(--shift-default-bg)",
+                                    color: shift.colorText || "var(--shift-default-fg)",
                                   }}
                                 >
                                   <span>{shift.shortCode}</span>
-                                  <span className="text-[9px] opacity-80 font-normal">
-                                    {shift.startTime}
+                                  <span className="text-[11px] opacity-85 font-normal whitespace-nowrap">
+                                    {formatTime12Hr(shift.startTime)}
                                   </span>
                                 </div>
                                 {hasCellError ? (
-                                  <span className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[9px] font-bold text-white shadow-xs">
+                                  <span className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-error-bg text-[11px] font-semibold text-error border border-error/50">
                                     !
                                   </span>
                                 ) : hasCellWarning ? (
-                                  <span className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white shadow-xs">
+                                  <span className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-warning-bg text-[11px] font-semibold text-warning border border-warning/50">
                                     ▲
                                   </span>
                                 ) : null}
@@ -796,18 +810,18 @@ export function RosterPage() {
                             </Tooltip>
                           ) : isPast ? (
                             <Tooltip
-                              title={`Past date (${dateKey}) — shifts cannot be assigned retrospectively`}
+                              title={`Past date (${dateKey}): shifts cannot be assigned retrospectively`}
                             >
-                              <div className="flex items-center justify-center w-full h-8 select-none text-muted-foreground/30 font-mono">
-                                <span className="text-[11px]">—</span>
+                              <div className="flex items-center justify-center w-full h-8 select-none text-muted-foreground/45 font-mono">
+                                <span className="text-[11px]">-</span>
                               </div>
                             </Tooltip>
                           ) : isToday && isSupervisor ? (
                             <Tooltip
-                              title={`Today (${dateKey}) — shifts can only be assigned for future dates`}
+                              title={`Today (${dateKey}): shifts can only be assigned for future dates`}
                             >
-                              <div className="flex items-center justify-center w-full h-8 select-none text-muted-foreground/40 font-mono cursor-not-allowed">
-                                <span className="text-[11px]">—</span>
+                              <div className="flex items-center justify-center w-full h-8 select-none text-muted-foreground/50 font-mono cursor-not-allowed">
+                                <span className="text-[11px]">-</span>
                               </div>
                             </Tooltip>
                           ) : canSchedule ? (
@@ -826,14 +840,14 @@ export function RosterPage() {
                                     leave: memberLeave || null,
                                   })
                                 }
-                                className="group/empty flex items-center justify-center w-full h-8 rounded-lg border border-transparent hover:border-dashed hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer"
+                                className="group/empty flex items-center justify-center w-full h-8 rounded-[var(--radius-input)] border border-transparent hover:border-dashed hover:border-brand/50 hover:bg-brand-soft/60 transition-colors cursor-pointer"
                               >
-                                <Plus className="h-3.5 w-3.5 text-muted-foreground/30 group-hover/empty:text-primary transition-colors" />
+                                <Plus className="h-3.5 w-3.5 text-muted-foreground/30 group-hover/empty:text-brand transition-colors" />
                               </button>
                             </Tooltip>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground/40 font-mono">
-                              —
+                            <span className="text-[11px] text-muted-foreground/45 font-mono">
+                              -
                             </span>
                           )}
                         </td>
@@ -848,24 +862,24 @@ export function RosterPage() {
       </Card>
 
       {/* Shift Types Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-muted-foreground border-t border-border/60">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground rounded-[var(--radius-card)] border border-brand/15 bg-brand-surface/70 print:hidden">
         <div className="flex items-center gap-2 flex-wrap">
-          <Clock className="h-3.5 w-3.5" />
-          <span className="font-medium text-foreground">Shift Templates:</span>
+          <Clock className="h-3.5 w-3.5 text-brand" />
+          <span className="font-semibold text-foreground">Shift Templates:</span>
           {shiftTypes.length > 0 ? (
             shiftTypes.map((st) => (
               <div
                 key={st._id}
                 className="flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px]"
                 style={{
-                  backgroundColor: st.colorBg || "#F1F5F9",
-                  color: st.colorText || "#0F172A",
+                  backgroundColor: st.colorBg || "var(--shift-alt-bg)",
+                  color: st.colorText || "var(--shift-alt-fg)",
                 }}
               >
-                <span className="font-bold">{st.shortCode}</span>
+                <span className="font-semibold">{st.shortCode}</span>
                 <span>{st.name}</span>
                 <span className="opacity-75">
-                  ({st.startTime}–{st.endTime})
+                  ({formatTimeRange12Hr(st.startTime, st.endTime)})
                 </span>
               </div>
             ))
@@ -878,9 +892,9 @@ export function RosterPage() {
                   variant="outline"
                   onClick={() => seedMutation.mutate()}
                   loading={seedMutation.isPending}
-                  className="h-6 text-[11px] px-2 gap-1 text-emerald-600 border-emerald-500/30"
+                  className="h-6 text-[11px] px-2 gap-1"
                 >
-                  <Sparkles className="h-3 w-3" />
+                  <Plus className="h-3 w-3" />
                   Load Standard Shifts (M, E, N)
                 </Button>
               )}
@@ -903,7 +917,7 @@ export function RosterPage() {
         <div className="text-[11px]">
           Ward Code:{" "}
           <Tooltip title="Share this code with staff to let them join this ward">
-            <span className="font-mono font-bold text-foreground cursor-help underline decoration-dotted underline-offset-2">
+            <span className="font-mono font-semibold text-foreground cursor-help underline decoration-dotted underline-offset-2">
               {currentTeam.code}
             </span>
           </Tooltip>
@@ -953,13 +967,13 @@ export function RosterPage() {
           {errorConflicts.map((c, i) => (
             <div
               key={i}
-              className="p-2.5 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-900/50 text-xs"
+              className="p-2.5 rounded-lg border border-error/30 bg-error-bg text-xs"
             >
-              <div className="font-semibold text-red-800 dark:text-red-300">
-                {c.employeeName || "Staff Member"} • {c.date.split("T")[0]} (
+              <div className="font-semibold text-error">
+                {c.employeeName || "Staff Member"} · {c.date.split("T")[0]} (
                 {c.type.replace(/_/g, " ")})
               </div>
-              <div className="text-red-700 dark:text-red-400 mt-0.5">
+              <div className="text-foreground mt-0.5">
                 {c.message}
               </div>
             </div>
@@ -981,18 +995,12 @@ export function RosterPage() {
         currentAssignment={assignmentModal.currentAssignment}
         leave={assignmentModal.leave}
         shiftTypes={shiftTypes}
+        rosterStatus={rosterStatus}
         isSupervisor={isSupervisor}
-        isSelf={assignmentModal.employeeId === user?._id}
+        isSelf={String(assignmentModal.employeeId) === String(user?._id)}
         onRequestSwap={(assignmentId) =>
-          setSwapModal({ open: true, assignmentId })
+          void navigate({ to: "/swaps/propose", search: { shiftId: assignmentId } })
         }
-      />
-
-      {/* Create Shift Swap Dialog */}
-      <CreateSwapDialog
-        open={swapModal.open}
-        onOpenChange={(open) => setSwapModal((prev) => ({ ...prev, open }))}
-        initialAssignmentId={swapModal.assignmentId}
       />
 
       {/* Create Shift Template Dialog */}

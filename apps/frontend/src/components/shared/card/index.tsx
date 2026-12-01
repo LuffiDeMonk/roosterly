@@ -3,20 +3,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const cardVariants = cva(
-  "group/card flex flex-col text-sm text-foreground transition-all duration-200 ease-out",
+  "group/card flex flex-col text-sm text-foreground transition-[background-color,border-color,box-shadow] duration-200 ease-out",
   {
     variants: {
       variant: {
         default:
-          "rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-card text-card-foreground shadow-[0_1px_3px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-none",
+          "rounded-[var(--radius-card)] border border-border bg-card text-card-foreground shadow-[var(--shadow-card)]",
         elevated:
-          "rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-card text-card-foreground shadow-[0_4px_16px_rgba(0,0,0,0.06)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.09)] hover:-translate-y-0.5",
+          "rounded-[var(--radius-card)] border border-border/80 bg-card text-card-foreground shadow-[var(--cast-stock)] hover:-translate-y-0.5",
         glass:
-          "rounded-2xl border border-white/20 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.06)]",
-        flat:
-          "rounded-2xl bg-muted/40 border border-transparent",
+          "rounded-[var(--radius-card)] coral-stock text-card-foreground",
+        flat: "rounded-[var(--radius-card)] bg-brand-surface border border-brand/15",
+        brand:
+          "rounded-[var(--radius-card)] border border-brand/20 bg-brand-surface text-card-foreground shadow-[var(--shadow-card)]",
+        banner:
+          "rounded-[var(--radius-card)] ward-banner border-0",
         interactive:
-          "rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-card text-card-foreground shadow-xs hover:border-primary/40 hover:shadow-md cursor-pointer active:scale-[0.99]",
+          "rounded-[var(--radius-card)] border border-border bg-card text-card-foreground shadow-[var(--shadow-card)] hover:border-brand/45 hover:shadow-[var(--cast-stock)] cursor-pointer",
       },
       size: {
         default: "p-5 sm:p-6 gap-4",
@@ -28,7 +31,7 @@ export const cardVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 );
 
 export interface CardProps
@@ -47,7 +50,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         {...props}
       />
     );
-  }
+  },
 );
 Card.displayName = "Card";
 
@@ -65,7 +68,7 @@ export const CardHeader = forwardRef<HTMLDivElement, CardHeaderProps>(
         {...props}
       />
     );
-  }
+  },
 );
 CardHeader.displayName = "CardHeader";
 
@@ -81,31 +84,33 @@ export const CardTitle = forwardRef<HTMLHeadingElement, CardTitleProps>(
         data-slot="card-title"
         className={cn(
           "text-base sm:text-lg font-semibold tracking-tight text-foreground",
-          className
+          className,
         )}
         {...props}
       />
     );
-  }
+  },
 );
 CardTitle.displayName = "CardTitle";
 
-export interface CardDescriptionProps extends HTMLAttributes<HTMLParagraphElement> {
+export interface CardDescriptionProps
+  extends HTMLAttributes<HTMLParagraphElement> {
   children?: ReactNode;
 }
 
-export const CardDescription = forwardRef<HTMLParagraphElement, CardDescriptionProps>(
-  ({ className, ...props }, ref) => {
-    return (
-      <p
-        ref={ref}
-        data-slot="card-description"
-        className={cn("text-sm text-muted-foreground leading-relaxed", className)}
-        {...props}
-      />
-    );
-  }
-);
+export const CardDescription = forwardRef<
+  HTMLParagraphElement,
+  CardDescriptionProps
+>(({ className, ...props }, ref) => {
+  return (
+    <p
+      ref={ref}
+      data-slot="card-description"
+      className={cn("text-sm text-muted-foreground leading-relaxed", className)}
+      {...props}
+    />
+  );
+});
 CardDescription.displayName = "CardDescription";
 
 export interface CardActionProps extends HTMLAttributes<HTMLDivElement> {
@@ -122,7 +127,7 @@ export const CardAction = forwardRef<HTMLDivElement, CardActionProps>(
         {...props}
       />
     );
-  }
+  },
 );
 CardAction.displayName = "CardAction";
 
@@ -140,7 +145,7 @@ export const CardContent = forwardRef<HTMLDivElement, CardContentProps>(
         {...props}
       />
     );
-  }
+  },
 );
 CardContent.displayName = "CardContent";
 
@@ -158,6 +163,6 @@ export const CardFooter = forwardRef<HTMLDivElement, CardFooterProps>(
         {...props}
       />
     );
-  }
+  },
 );
 CardFooter.displayName = "CardFooter";

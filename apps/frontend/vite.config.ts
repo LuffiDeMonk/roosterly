@@ -14,6 +14,8 @@ function devApiProxy(): Plugin {
           return next()
         }
 
+        const forwardedHost = req.headers['x-forwarded-host'] || req.headers.host;
+        const forwardedProto = req.headers['x-forwarded-proto'] || 'http';
         const options: http.RequestOptions = {
           hostname: '127.0.0.1',
           port: 5000,
@@ -21,6 +23,8 @@ function devApiProxy(): Plugin {
           method: req.method,
           headers: {
             ...req.headers,
+            ...(forwardedHost ? { 'x-forwarded-host': forwardedHost } : {}),
+            'x-forwarded-proto': forwardedProto,
             host: '127.0.0.1:5000',
           },
         }

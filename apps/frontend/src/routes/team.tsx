@@ -14,6 +14,7 @@ import {
   Avatar,
   AvatarFallback,
   Input,
+  Select,
   toast,
   Tooltip,
   Spinner,
@@ -31,14 +32,31 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Membership } from '@/types';
+import { ProtectedRoute } from '@/components/auth/protected-route';
 import { requireAuth } from '@/lib/auth-guard';
+
+type RoleFilter = 'ALL' | 'SUPERVISOR' | 'MEMBER';
+
+const ROLE_FILTER_OPTIONS: Array<{ label: string; value: RoleFilter }> = [
+  { label: 'All roles', value: 'ALL' },
+  { label: 'Supervisors', value: 'SUPERVISOR' },
+  { label: 'Staff', value: 'MEMBER' },
+];
 
 export const Route = createFileRoute('/team')({
   beforeLoad: ({ location }) => {
     requireAuth(location.href);
   },
-  component: TeamPage,
+  component: ProtectedTeamRoute,
 });
+
+function ProtectedTeamRoute() {
+  return (
+    <ProtectedRoute loadingMessage="Loading ward members…">
+      <TeamPage />
+    </ProtectedRoute>
+  );
+}
 
 export function TeamPage() {
   const { isLoading: authLoading } = useAuth();
@@ -46,7 +64,7 @@ export function TeamPage() {
 
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'SUPERVISOR' | 'MEMBER'>('ALL');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
 
   // TanStack Query & Mutation
   const {
@@ -73,16 +91,16 @@ export function TeamPage() {
 
   if (authLoading || (teamLoading && !currentTeam)) {
     return (
-      <div className="container mx-auto max-w-4xl py-24 px-4 text-center flex flex-col items-center justify-center space-y-3">
+      <div className="hm-container py-24 text-center flex flex-col items-center justify-center space-y-3">
         <Spinner size="lg" className="text-primary" />
-        <p className="text-xs text-muted-foreground animate-pulse">Loading ward members...</p>
+        <p className="text-xs text-ink-muted">Loading ward members…</p>
       </div>
     );
   }
 
   if (!currentTeam) {
     return (
-      <div className="container mx-auto max-w-4xl py-12 px-4 text-center">
+      <div className="hm-container py-12 text-center">
         <div className="p-8 border border-dashed rounded-2xl bg-card">
           <Users className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <h2 className="text-base font-semibold">No Ward Selected</h2>
@@ -115,31 +133,33 @@ export function TeamPage() {
   });
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-6 space-y-6">
-      {/* Top Banner with Ward Code */}
-      <Card className="border border-border/80 shadow-xs bg-gradient-to-r from-card to-muted/20">
+    <div className="hm-container py-6 space-y-6">
+      {/* Top Banner with Ward Code (30% Deep Aegean Clinical Anchor) */}
+      <Card variant="banner" className="p-0 gap-0">
         <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Hospital className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-              <h1 className="text-lg font-bold text-foreground">{currentTeam.name}</h1>
-              <Badge variant="secondary" className="text-[10px] uppercase">
-                {currentTeam.tier} Tier
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="p-1.5 rounded-[var(--radius-input)] bg-white/15 border border-white/20 text-brand-banner-ink">
+                <Hospital className="h-4.5 w-4.5" />
+              </span>
+              <h1 className="text-lg font-semibold text-brand-banner-ink">{currentTeam.name}</h1>
+              <Badge variant="outline" className="text-[11px] capitalize bg-white/15 text-brand-banner-ink border-white/25">
+                {currentTeam.tier.toLowerCase()} tier
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {currentTeam.department ? `${currentTeam.department} • ` : ''}
+            <p className="text-xs text-brand-banner-muted">
+              {currentTeam.department ? `${currentTeam.department} · ` : ''}
               {activeMembers.length} active members of {currentTeam.maxMembers} maximum
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-stretch sm:self-auto">
-            <div className="p-2.5 px-3 rounded-xl border border-border bg-background flex items-center justify-between gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-4 self-stretch sm:self-auto sm:border-l sm:border-white/20 sm:pl-6">
+            <div className="flex items-center justify-between gap-3 w-full sm:w-auto px-3 py-1.5 rounded-[var(--radius-input)] bg-white/10 border border-white/20">
               <div className="flex flex-col">
-                <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                <span className="text-[11px] text-brand-banner-muted font-medium">
                   Ward Invite Code
                 </span>
-                <span className="font-mono text-sm font-bold tracking-widest text-foreground">
+                <span className="font-mono text-sm font-semibold text-brand-banner-ink tabular-nums">
                   {currentTeam.code}
                 </span>
               </div>
@@ -148,9 +168,9 @@ export function TeamPage() {
                   variant="ghost"
                   size="icon-sm"
                   onClick={handleCopyCode}
-                  className="hover:bg-muted"
+                  className="text-brand-banner-ink hover:bg-white/15 hover:text-brand-banner-ink"
                 >
-                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </Tooltip>
             </div>
@@ -160,7 +180,7 @@ export function TeamPage() {
                 size="sm"
                 onClick={() => refetch()}
                 disabled={loading || isFetching}
-                className="h-10 px-3 self-stretch sm:self-auto"
+                className="h-10 px-3 self-stretch sm:self-auto bg-white/12 border-white/25 text-brand-banner-ink hover:bg-white/20 hover:text-brand-banner-ink"
                 aria-label="Refresh members"
               >
                 <RefreshCw className={cn("h-4 w-4", (loading || isFetching) && "animate-spin")} />
@@ -173,8 +193,8 @@ export function TeamPage() {
       {/* Pending Join Requests (Supervisors only) */}
       {isSupervisor && pendingMembers.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Users className="h-4 w-4 text-amber-500" />
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Users className="h-4 w-4 text-warning" />
             Pending Join Requests ({pendingMembers.length})
           </h2>
           <div className="space-y-2">
@@ -186,16 +206,16 @@ export function TeamPage() {
                 statusMutation.isPending && statusMutation.variables?.memberId === member._id;
 
               return (
-                <Card key={member._id} className="border border-amber-500/30 bg-amber-50/10 dark:bg-amber-950/10">
+                <Card key={member._id} className="border border-warning/35 bg-warning-bg/50">
                   <CardContent className="p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">
-                        <AvatarFallback className="text-xs font-semibold bg-amber-500/10 text-amber-700">
+                        <AvatarFallback className="text-xs font-semibold bg-warning-bg text-warning border border-warning/25">
                           {name[0] || 'U'}
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <h4 className="text-xs font-semibold text-foreground">{name}</h4>
+                        <h3 className="text-xs font-semibold text-foreground">{name}</h3>
                         <p className="text-[11px] text-muted-foreground">{email}</p>
                       </div>
                     </div>
@@ -215,7 +235,7 @@ export function TeamPage() {
                         size="sm"
                         onClick={() => handleStatusUpdate(member._id, 'ACTIVE')}
                         loading={isUpdating && statusMutation.variables?.status === 'ACTIVE'}
-                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="h-8 text-xs"
                       >
                         <UserCheck className="h-3.5 w-3.5 mr-1" />
                         Approve
@@ -232,7 +252,7 @@ export function TeamPage() {
       {/* Active Staff Directory */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <Shield className="h-4 w-4 text-primary" />
             Active Ward Staff ({activeMembers.length})
           </h2>
@@ -242,42 +262,24 @@ export function TeamPage() {
             <Input
               size="sm"
               type="text"
-              placeholder="Search staff by name or email..."
+              placeholder="Search staff by name or email…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               startIcon={<Search className="h-3.5 w-3.5" />}
-              className="w-full sm:w-56"
+              containerClassName="w-full sm:w-56"
             />
 
-            {/* Role Filter Pills */}
-            <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-lg border border-border/50 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setRoleFilter('ALL')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  roleFilter === 'ALL' ? 'bg-card text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoleFilter('SUPERVISOR')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  roleFilter === 'SUPERVISOR' ? 'bg-card text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Supervisors
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoleFilter('MEMBER')}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                  roleFilter === 'MEMBER' ? 'bg-card text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Staff
-              </button>
+            {/* Role Filter Select */}
+            <div className="w-full sm:w-40 shrink-0">
+              <Select
+                size="sm"
+                placeholder="Filter by role"
+                options={ROLE_FILTER_OPTIONS}
+                value={roleFilter}
+                onValueChange={(value) =>
+                  setRoleFilter((value as RoleFilter | null) ?? 'ALL')
+                }
+              />
             </div>
           </div>
         </div>
@@ -300,19 +302,19 @@ export function TeamPage() {
                 .slice(0, 2) || 'ST';
 
               return (
-                <Card key={member._id} className="border border-border/80 shadow-2xs hover:border-primary/40 transition-colors">
+                <Card key={member._id} className="border border-border hover:border-brand/40 transition-colors">
                   <CardContent className="p-4 flex items-center gap-3">
                     <Avatar className="h-10 w-10">
-                      <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+                      <AvatarFallback className="text-xs font-semibold bg-brand-soft text-brand">
                         {initials}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 truncate">
                       <div className="flex items-center justify-between gap-1">
-                        <h4 className="text-xs font-semibold text-foreground truncate">{name}</h4>
+                        <h3 className="text-xs font-semibold text-foreground truncate">{name}</h3>
                         <Badge
                           variant={member.role === 'SUPERVISOR' || member.role === 'ADMIN' ? 'default' : 'secondary'}
-                          className="text-[9px] uppercase px-1.5 py-0 font-medium"
+                          className="text-[11px] px-2 py-0.5 font-medium"
                         >
                           {member.role}
                         </Badge>

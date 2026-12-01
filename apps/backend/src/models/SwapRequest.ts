@@ -1,6 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
 export type SwapType = 'DIRECT' | 'BROADCAST';
+export type SwapTradePreference = 'any' | 'morning_preferred' | 'relief_only';
 
 export type SwapStatus =
   | 'OPEN'
@@ -21,6 +22,8 @@ export interface ISwapRequest {
   requesterAssignmentId: Types.ObjectId;
   targetUserId?: Types.ObjectId;
   targetAssignmentId?: Types.ObjectId;
+  tradePreference?: SwapTradePreference;
+  reasonCategory?: string;
   status: SwapStatus;
   reason?: string;
   supervisorNote?: string;
@@ -75,6 +78,15 @@ const SwapRequestSchema = new Schema<ISwapRequest>(
       ref: 'Assignment',
       required: false,
       index: true,
+    },
+    tradePreference: {
+      type: String,
+      enum: ['any', 'morning_preferred', 'relief_only'],
+      default: 'any',
+    },
+    reasonCategory: {
+      type: String,
+      trim: true,
     },
     status: {
       type: String,

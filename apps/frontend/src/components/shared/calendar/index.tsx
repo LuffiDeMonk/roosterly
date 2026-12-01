@@ -276,7 +276,7 @@ function CalendarGrid({
         {WEEKDAY_SHORT.map((day) => (
           <div
             key={day}
-            className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 py-1"
+            className="text-xs font-medium text-muted-foreground py-1"
           >
             {day}
           </div>
@@ -296,16 +296,16 @@ function CalendarGrid({
               disabled={cell.isDisabled}
               onClick={() => onSelectDate(cell.dateStr)}
               className={cn(
-                "flex h-7 w-full items-center justify-center rounded-lg text-xs transition-all cursor-pointer",
+                "flex h-7 w-full items-center justify-center rounded-[var(--radius-input)] text-xs transition-colors cursor-pointer",
                 isSelected
-                  ? "bg-primary text-primary-foreground font-bold shadow-xs scale-105"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                   : isToday
-                  ? "border border-primary/50 font-bold text-primary hover:bg-primary/10"
+                  ? "border border-signal-deep/60 bg-signal-soft/50 font-semibold text-signal-deep hover:bg-signal-soft"
                   : cell.isCurrentMonth
-                  ? "text-foreground hover:bg-muted font-normal"
-                  : "text-muted-foreground/40 hover:bg-muted/50",
+                  ? "text-foreground hover:bg-brand-soft/60 font-normal"
+                  : "text-muted-foreground/50 hover:bg-muted/50",
                 cell.isDisabled &&
-                  "opacity-25 pointer-events-none cursor-not-allowed hover:bg-transparent"
+                  "opacity-35 pointer-events-none cursor-not-allowed hover:bg-transparent"
               )}
             >
               {cell.dayNum}
@@ -383,9 +383,9 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
             disabled={disabled}
             data-slot="calendar-trigger"
             className={cn(
-              "flex w-full items-center justify-between border border-input bg-card font-medium text-foreground transition-all hover:bg-muted/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:pointer-events-none disabled:opacity-50 cursor-pointer shadow-2xs",
+              "flex w-full items-center justify-between border border-input bg-card font-medium text-foreground transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:pointer-events-none disabled:opacity-55 cursor-pointer",
               sizeClasses,
-              error && "border-destructive focus-visible:ring-destructive/20",
+              error && "border-destructive",
               triggerClassName
             )}
           >
@@ -426,11 +426,11 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
               sideOffset={6}
               align="start"
               data-slot="calendar-positioner"
-              className="isolate z-[100] pointer-events-auto"
+              className="isolate z-[450] pointer-events-auto"
             >
               <Popover.Popup
                 data-slot="calendar-content"
-                className="group relative rounded-2xl border border-border bg-popover/95 p-3 text-popover-foreground shadow-xl backdrop-blur-md pointer-events-auto transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+                className="group relative rounded-[var(--radius-card)] bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)] pointer-events-auto transition-[transform,opacity] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
               >
                 <CalendarGrid
                   currentDate={parsedDate}

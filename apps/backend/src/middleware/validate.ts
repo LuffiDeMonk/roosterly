@@ -4,7 +4,8 @@ import { type ZodType, ZodError } from 'zod';
 export const validateBody = (schema: ZodType) => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      req.body = await schema.parseAsync(req.body);
+      // Express 5 leaves req.body undefined on empty POST/PUT requests
+      req.body = await schema.parseAsync(req.body ?? {});
       next();
     } catch (error) {
       if (error instanceof ZodError) {

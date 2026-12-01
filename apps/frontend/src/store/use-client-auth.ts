@@ -1,7 +1,6 @@
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
   userAtom,
-  tokenAtom,
   membershipsAtom,
   authLoadingAtom,
   isAuthenticatedAtom,
@@ -27,7 +26,6 @@ import {
  */
 export function useClientAuth() {
   const user = useAtomValue(userAtom);
-  const token = useAtomValue(tokenAtom);
   const memberships = useAtomValue(membershipsAtom);
   const isAuthenticated = useAtomValue(isAuthenticatedAtom);
   const isLoading = useAtomValue(authLoadingAtom);
@@ -42,7 +40,6 @@ export function useClientAuth() {
 
   return {
     user,
-    token,
     memberships,
     isAuthenticated,
     isLoading,

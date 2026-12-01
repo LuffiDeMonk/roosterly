@@ -310,7 +310,7 @@ export function Calendar(props: CalendarProps) {
           <button
             type="button"
             onClick={jumpToToday}
-            className="flex h-7 px-1.5 items-center justify-center rounded-lg text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+            className="flex h-7 px-2 items-center justify-center rounded-[var(--radius-input)] text-[11px] font-semibold text-ink-muted hover:bg-paper-2 hover:text-foreground transition-colors cursor-pointer"
           >
             Today
           </button>
@@ -330,7 +330,7 @@ export function Calendar(props: CalendarProps) {
         {WEEKDAY_NAMES.map((d) => (
           <div
             key={d}
-            className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 py-1"
+            className="text-xs font-medium text-muted-foreground py-1"
           >
             {d}
           </div>
@@ -364,20 +364,20 @@ export function Calendar(props: CalendarProps) {
               disabled={cell.isDisabled}
               onClick={() => handleCellClick(cell.date)}
               className={cn(
-                "flex h-7 w-full items-center justify-center text-xs transition-all cursor-pointer font-medium",
+                "flex h-7 w-full items-center justify-center text-xs transition-colors cursor-pointer font-medium",
                 isSelected
-                  ? "bg-primary text-primary-foreground font-bold shadow-xs rounded-lg scale-105 z-10"
+                  ? "bg-primary text-primary-foreground font-semibold rounded-[var(--radius-input)] z-10 shadow-xs"
                   : isInRange
-                  ? "bg-primary/15 text-primary rounded-none"
+                  ? "bg-brand-soft text-brand rounded-none"
                   : isToday
-                  ? "border border-primary/50 text-primary font-bold rounded-lg hover:bg-primary/10"
+                  ? "border border-signal-deep/60 bg-signal-soft/50 text-signal-deep font-semibold rounded-[var(--radius-input)] hover:bg-signal-soft"
                   : cell.isCurrentMonth
-                  ? "text-foreground hover:bg-muted rounded-lg"
-                  : "text-muted-foreground/35 hover:bg-muted/50 rounded-lg",
-                isRangeStart && "rounded-l-lg",
-                isRangeEnd && "rounded-r-lg",
+                  ? "text-foreground hover:bg-brand-soft/60 rounded-[var(--radius-input)]"
+                  : "text-muted-foreground/45 hover:bg-muted/50 rounded-[var(--radius-input)]",
+                isRangeStart && "rounded-l-[var(--radius-input)]",
+                isRangeEnd && "rounded-r-[var(--radius-input)]",
                 cell.isDisabled &&
-                  "opacity-25 pointer-events-none cursor-not-allowed hover:bg-transparent"
+                  "opacity-35 pointer-events-none cursor-not-allowed hover:bg-transparent"
               )}
             >
               {cell.dayNum}

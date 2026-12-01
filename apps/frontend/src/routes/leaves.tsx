@@ -52,14 +52,23 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import { ProtectedRoute } from '@/components/auth/protected-route';
 import { requireAuth } from '@/lib/auth-guard';
 
 export const Route = createFileRoute('/leaves')({
   beforeLoad: ({ location }) => {
     requireAuth(location.href);
   },
-  component: LeavesPage,
+  component: ProtectedLeavesRoute,
 });
+
+function ProtectedLeavesRoute() {
+  return (
+    <ProtectedRoute loadingMessage="Loading leave & availability…">
+      <LeavesPage />
+    </ProtectedRoute>
+  );
+}
 
 const DAYS_OF_WEEK = [
   { day: 1, label: 'Mon' },
@@ -182,9 +191,9 @@ export function LeavesPage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'APPROVED':
-        return <Badge className="bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">Approved</Badge>;
+        return <Badge variant="success">Approved</Badge>;
       case 'PENDING':
-        return <Badge variant="secondary" className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30">Pending Review</Badge>;
+        return <Badge variant="warning">Pending Review</Badge>;
       case 'REJECTED':
         return <Badge variant="destructive">Rejected</Badge>;
       case 'CANCELLED':
@@ -196,17 +205,17 @@ export function LeavesPage() {
 
   if (authLoading || (teamLoading && !currentTeam)) {
     return (
-      <div className="container mx-auto max-w-4xl py-24 px-4 text-center flex flex-col items-center justify-center space-y-3">
+      <div className="hm-container py-24 text-center flex flex-col items-center justify-center space-y-3">
         <Spinner size="lg" className="text-primary" />
-        <p className="text-xs text-muted-foreground animate-pulse">Loading leave & availability...</p>
+        <p className="text-xs text-ink-muted">Loading leave & availability…</p>
       </div>
     );
   }
 
   if (!currentTeam) {
     return (
-      <div className="container mx-auto max-w-4xl py-12 px-4 text-center">
-        <div className="p-8 border border-dashed rounded-2xl bg-card">
+      <div className="hm-container py-12 text-center">
+        <div className="p-8 border border-dashed rounded-[var(--radius-card)] bg-card">
           <CalendarOff className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <h2 className="text-base font-semibold">No Ward Selected</h2>
           <p className="text-xs text-muted-foreground mt-1">
@@ -218,15 +227,17 @@ export function LeavesPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="hm-container py-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-primary" />
-            Leave & Availability Management
+          <h1 className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2.5">
+            <span className="p-1.5 rounded-[var(--radius-input)] bg-brand-soft text-brand">
+              <CalendarDays className="h-4.5 w-4.5" />
+            </span>
+            <span>Leave & Availability Management</span>
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-1">
             Submit time-off requests, configure weekly shift availability, and supervise ward absences
           </p>
         </div>
@@ -234,8 +245,9 @@ export function LeavesPage() {
         <div className="flex items-center gap-2">
           <Button
             size="sm"
+            variant="accent"
             onClick={() => setIsCreateOpen(true)}
-            className="gap-1.5 shadow-xs text-xs h-9"
+            className="gap-1.5 text-xs h-9"
           >
             <PlusCircle className="h-3.5 w-3.5" />
             Request Leave
@@ -271,7 +283,7 @@ export function LeavesPage() {
             children: (
               <div className="space-y-3">
                 {myLeavesLoading ? (
-                  <div className="p-8 text-center text-xs text-muted-foreground">Loading your leave requests...</div>
+                  <div className="p-8 text-center text-xs text-ink-muted">Loading your leave requests…</div>
                 ) : myLeaves.length === 0 ? (
                   <Card className="border border-dashed">
                     <CardContent className="py-10 text-center space-y-2">
@@ -289,15 +301,15 @@ export function LeavesPage() {
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                {req.leaveType} LEAVE
+                              <span className="text-xs font-semibold capitalize text-ink-muted">
+                                {req.leaveType.toLowerCase()} leave
                               </span>
-                              <span className="text-xs font-bold">({req.totalDays} day{req.totalDays > 1 ? 's' : ''})</span>
+                              <span className="text-xs font-semibold">({req.totalDays} day{req.totalDays > 1 ? 's' : ''})</span>
                             </div>
                             {getStatusBadge(req.status)}
                           </div>
                           <CardTitle className="text-sm font-medium pt-1">
-                            {new Date(req.startDate).toLocaleDateString()} — {new Date(req.endDate).toLocaleDateString()}
+                            {new Date(req.startDate).toLocaleDateString()} to {new Date(req.endDate).toLocaleDateString()}
                           </CardTitle>
                           <CardDescription className="text-xs italic">
                             "{req.reason}"
@@ -337,7 +349,7 @@ export function LeavesPage() {
                     <span className="flex items-center gap-1.5">
                       <span>Supervisor Review Queue</span>
                       {pendingReviewLeaves.length > 0 && (
-                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground font-semibold">
+                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-signal text-[11px] text-signal-ink font-semibold fig">
                           {pendingReviewLeaves.length}
                         </span>
                       )}
@@ -346,13 +358,13 @@ export function LeavesPage() {
                   children: (
                     <div className="space-y-3">
                       {allLeavesLoading ? (
-                        <div className="p-8 text-center text-xs text-muted-foreground">Loading queue...</div>
+                        <div className="p-8 text-center text-xs text-ink-muted">Loading queue…</div>
                       ) : pendingReviewLeaves.length === 0 ? (
                         <Card className="border border-dashed">
                           <CardContent className="py-10 text-center space-y-2">
-                            <ShieldCheck className="h-8 w-8 text-emerald-600 mx-auto" />
+                            <ShieldCheck className="h-8 w-8 text-success mx-auto" />
                             <p className="text-xs font-semibold text-foreground">Queue Clear</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-ink-muted">
                               There are no pending staff leave requests awaiting supervisor review.
                             </p>
                           </CardContent>
@@ -362,24 +374,24 @@ export function LeavesPage() {
                           {pendingReviewLeaves.map((req) => {
                             const emp = req.employeeId as any;
                             return (
-                              <Card key={req._id} className="border border-border/80 shadow-2xs">
+                              <Card key={req._id} className="border border-rule">
                                 <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                   <div className="space-y-1">
                                     <div className="flex items-center gap-2">
                                       <span className="text-sm font-semibold text-foreground">
                                         {emp?.name || 'Staff Member'}
                                       </span>
-                                      <Badge variant="secondary" className="text-[10px]">
-                                        {req.leaveType}
+                                      <Badge variant="secondary" className="text-[11px] capitalize">
+                                        {req.leaveType.toLowerCase()}
                                       </Badge>
-                                      <span className="text-xs text-muted-foreground font-medium">
-                                        • {req.totalDays} day{req.totalDays > 1 ? 's' : ''}
+                                      <span className="text-xs text-ink-muted font-medium">
+                                        · {req.totalDays} day{req.totalDays > 1 ? 's' : ''}
                                       </span>
                                     </div>
                                     <p className="text-xs font-medium text-foreground">
-                                      {new Date(req.startDate).toLocaleDateString()} — {new Date(req.endDate).toLocaleDateString()}
+                                      {new Date(req.startDate).toLocaleDateString()} to {new Date(req.endDate).toLocaleDateString()}
                                     </p>
-                                    <p className="text-xs text-muted-foreground italic">
+                                    <p className="text-xs text-ink-muted italic">
                                       Reason: "{req.reason}"
                                     </p>
                                   </div>
@@ -387,7 +399,7 @@ export function LeavesPage() {
                                   <div className="flex items-center gap-2 shrink-0">
                                     <Button
                                       size="sm"
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1"
+                                      className="text-xs h-8 gap-1"
                                       onClick={() =>
                                         reviewLeaveMutation.mutate({
                                           id: req._id,
@@ -450,10 +462,10 @@ export function LeavesPage() {
                               key={day}
                               type="button"
                               onClick={() => toggleDay(day)}
-                              className={`h-9 px-4 rounded-xl text-xs font-semibold transition-all ${
+                              className={`h-9 px-4 rounded-[var(--radius-input)] border text-xs font-semibold transition-colors cursor-pointer ${
                                 isSelected
-                                  ? 'bg-primary text-primary-foreground shadow-xs'
-                                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  ? 'bg-brand text-brand-ink border-brand shadow-xs'
+                                  : 'bg-card text-ink-muted hover:bg-brand-surface hover:text-brand border-border'
                               }`}
                             >
                               {label}
@@ -554,7 +566,7 @@ export function LeavesPage() {
                       options={LEAVE_TYPE_OPTIONS}
                       value={field.value}
                       onValueChange={(val) => field.onChange(val || 'ANNUAL')}
-                      placeholder="Select leave category..."
+                      placeholder="Select leave category…"
                     />
                   </FormControl>
                   <FormMessage />
@@ -573,7 +585,7 @@ export function LeavesPage() {
                       <DatePicker
                         value={field.value}
                         onChange={field.onChange}
-                        placeholder="Select start date..."
+                        placeholder="Select start date…"
                       />
                     </FormControl>
                     <FormMessage />
@@ -592,7 +604,7 @@ export function LeavesPage() {
                         value={field.value}
                         onChange={field.onChange}
                         minDate={leaveForm.watch('startDate')}
-                        placeholder="Select end date..."
+                        placeholder="Select end date…"
                       />
                     </FormControl>
                     <FormMessage />

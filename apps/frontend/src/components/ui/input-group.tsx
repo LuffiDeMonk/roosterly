@@ -3,13 +3,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const inputGroupVariants = cva(
-  "group/input-group relative flex has-[textarea]:h-auto w-full min-w-0 items-center rounded-xl border border-input bg-card/60 dark:bg-white/[0.03] text-foreground transition-all duration-150 hover:border-zinc-400 dark:hover:border-zinc-500 focus-within:bg-background focus-within:border-primary focus-within:ring-0 focus-within:outline-none",
+  "group/input-group relative flex has-[textarea]:h-auto w-full min-w-0 items-center overflow-hidden rounded-[var(--radius-input)] border border-input bg-card text-foreground shadow-[0_1px_2px_rgba(14,27,38,0.03)] transition-colors duration-150 hover:border-brand/50 outline-2 outline-transparent outline-offset-[-3px] has-[:focus-visible]:outline-focus has-[:focus-visible]:border-focus",
   {
     variants: {
       size: {
-        default: "h-11 rounded-xl text-sm",
-        sm: "h-9 rounded-lg text-xs",
-        lg: "h-12 rounded-xl text-base",
+        default: "h-11 rounded-[var(--radius-input)] text-sm",
+        sm: "h-9 rounded-[var(--radius-input)] text-xs",
+        lg: "h-12 rounded-[var(--radius-input)] text-base",
       },
     },
     defaultVariants: {

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
 
 import {
@@ -6,7 +6,6 @@ import {
   ComboboxChips,
   ComboboxChipsInput,
   ComboboxContent,
-  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -22,6 +21,8 @@ export interface SelectOption {
   label: string;
   value: string;
   disabled?: boolean;
+  searchText?: string;
+  renderOption?: ReactNode;
 }
 
 export type SelectValue = string | null;
@@ -77,21 +78,41 @@ const SingleSelect = ({
   listMaxHeight,
   variant = "default",
 }: SingleSelectProps) => {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [draftSearch, setDraftSearch] = useState<{
+    active: boolean;
+    query: string;
+  }>({ active: false, query: "" });
+  const anchorRef = useComboboxAnchor();
   const comboboxValue = value ?? "";
 
-  const handleValueChange = (v: any) => {
-    const nextVal = v === "" ? null : (v as string);
+  const selectedOption = useMemo(
+    () => options.find((o) => String(o.value) === String(value ?? "")) || null,
+    [options, value]
+  );
+
+  const displayedInputValue = draftSearch.active
+    ? draftSearch.query
+    : selectedOption?.label || "";
+
+  const handleValueChange = (v: unknown) => {
+    const nextVal = v === "" || v == null ? null : String(v);
+    setDraftSearch({ active: false, query: "" });
     onValueChange?.(nextVal);
     onChange?.(nextVal);
   };
 
-  const filteredOptions =
-    searchable && searchQuery
-      ? options.filter((o) =>
-          o.label.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-      : options;
+  const allItemStrings = useMemo(
+    () => options.map((opt) => opt.value),
+    [options]
+  );
+
+  const filteredOptions = useMemo(() => {
+    const q = draftSearch.active ? draftSearch.query.trim().toLowerCase() : "";
+    if (!searchable || !q) return options;
+    return options.filter((o) =>
+      (o.searchText ?? o.label).toLowerCase().includes(q)
+    );
+  }, [options, searchable, draftSearch]);
 
   const itemStrings = useMemo(
     () => filteredOptions.map((opt) => opt.value),
@@ -109,68 +130,106 @@ const SingleSelect = ({
         modal={false}
         value={comboboxValue}
         onValueChange={handleValueChange}
-        items={itemStrings}
+        items={allItemStrings}
+        filteredItems={searchable ? itemStrings : undefined}
+        filter={searchable ? null : undefined}
+        inputValue={searchable ? displayedInputValue : undefined}
+        onInputValueChange={
+          searchable
+            ? (nextVal, details) => {
+                if (details.reason === "input-change") {
+                  setDraftSearch({ active: true, query: nextVal });
+                } else if (
+                  details.reason === "input-clear" ||
+                  details.reason === "clear-press" ||
+                  details.reason === "item-press"
+                ) {
+                  setDraftSearch({ active: false, query: "" });
+                }
+              }
+            : undefined
+        }
+        onOpenChange={
+          searchable
+            ? (open) => {
+                if (!open) {
+                  setDraftSearch({ active: false, query: "" });
+                }
+              }
+            : undefined
+        }
         itemToStringLabel={(val) =>
           options.find((o) => String(o.value) === String(val))?.label || String(val ?? "")
         }
       >
-        <ComboboxTrigger
-          size={size}
-          className={cn(
-            error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
-            className
-          )}
-          disabled={disabled}
-        >
-          <ComboboxValue placeholder={placeholder}>
-            {(val: any) => {
-              const targetVal =
-                val !== undefined && val !== null && val !== "" ? val : value;
-              const opt = options.find(
-                (o) => String(o.value) === String(targetVal)
-              );
-              if (!opt) {
+        {searchable ? (
+          <ComboboxInput
+            wrapperRef={anchorRef}
+            size={size}
+            placeholder={placeholder}
+            showTrigger
+            showClear={Boolean(value || draftSearch.query)}
+            disabled={disabled}
+            className={cn(
+              error && "border-destructive focus-within:border-destructive",
+              className
+            )}
+          />
+        ) : (
+          <ComboboxTrigger
+            size={size}
+            className={cn(
+              error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
+              className
+            )}
+            disabled={disabled}
+          >
+            <ComboboxValue placeholder={placeholder}>
+              {(val: unknown) => {
+                const targetVal =
+                  val !== undefined && val !== null && val !== "" ? val : value;
+                const opt = options.find(
+                  (o) => String(o.value) === String(targetVal)
+                );
+                if (!opt) {
+                  return (
+                    <span className="truncate font-normal text-muted-foreground">
+                      {placeholder}
+                    </span>
+                  );
+                }
                 return (
-                  <span className="truncate font-normal text-muted-foreground">
-                    {placeholder}
+                  <span className="truncate font-medium text-foreground">
+                    {opt.label}
                   </span>
                 );
-              }
-              return (
-                <span className="truncate font-medium text-foreground">
-                  {opt.label}
-                </span>
-              );
-            }}
-          </ComboboxValue>
-        </ComboboxTrigger>
+              }}
+            </ComboboxValue>
+          </ComboboxTrigger>
+        )}
 
-        <ComboboxContent>
-          {searchable && (
-            <ComboboxInput
-              placeholder={placeholder}
-              showTrigger={false}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="mb-1"
-            />
-          )}
+        <ComboboxContent anchor={searchable ? anchorRef : undefined}>
           <ComboboxList
             className={cn(
               "overflow-y-auto overscroll-contain",
               listMaxHeight || (variant === "long-list" ? "max-h-80" : "max-h-60")
             )}
           >
-            <ComboboxEmpty>No options found</ComboboxEmpty>
-            {filteredOptions.map((opt) => (
-              <ComboboxItem
-                key={opt.value}
-                value={opt.value}
-                disabled={opt.disabled}
-              >
-                {opt.label}
-              </ComboboxItem>
-            ))}
+            {filteredOptions.length === 0 ? (
+              <div className="py-4 text-center text-xs text-muted-foreground">
+                No options found
+              </div>
+            ) : (
+              filteredOptions.map((opt) => (
+                <ComboboxItem
+                  key={opt.value}
+                  value={opt.value}
+                  disabled={opt.disabled}
+                >
+                  {opt.renderOption ?? opt.label}
+                </ComboboxItem>
+              ))
+            )}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
@@ -308,8 +367,8 @@ const MultiSelect = ({
         <ComboboxChips
           ref={anchorRef}
           className={cn(
-            "min-h-11 cursor-text transition-all",
-            error && "border-destructive focus-within:border-destructive focus-within:ring-destructive/20",
+            "min-h-11 cursor-text transition-colors",
+            error && "border-destructive focus-within:border-destructive",
             isHorizontal && "h-11 py-1 overflow-hidden",
             className
           )}

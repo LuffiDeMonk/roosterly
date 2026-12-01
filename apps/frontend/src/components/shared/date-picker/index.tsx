@@ -159,11 +159,11 @@ const SingleDatePicker = React.forwardRef<HTMLDivElement, SingleDatePickerProps>
             disabled={disabled}
             aria-label={label || placeholder}
             className={cn(
-              "flex w-full items-center gap-2 border border-input bg-card text-left text-foreground transition-all hover:bg-muted/40",
-              "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-0",
-              "disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-2xs",
+              "flex w-full items-center gap-2 border border-input bg-card text-left text-foreground transition-colors hover:bg-paper-2",
+              "focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px]",
+              "disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer",
               sizeClasses,
-              error && "border-destructive focus-visible:border-destructive",
+              error && "border-destructive",
               className
             )}
           >
@@ -267,12 +267,12 @@ const RangeDatePicker = React.forwardRef<HTMLDivElement, RangeDatePickerProps>((
           placement="bottomLeft"
           disabled={disabled}
           menu={{ items: [] }}
-          overlayClassName="w-auto max-w-none p-0 overflow-visible border border-border shadow-xl rounded-2xl bg-popover"
+          overlayClassName="w-auto max-w-none p-0 overflow-visible border-0 shadow-[var(--shadow-popover)] rounded-[var(--radius-card)] bg-popover"
           dropdownRender={() => (
             <div
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-0 bg-popover rounded-2xl"
+              className="p-0 bg-popover rounded-[var(--radius-card)]"
             >
               <Calendar
                 mode="range"
@@ -297,11 +297,11 @@ const RangeDatePicker = React.forwardRef<HTMLDivElement, RangeDatePickerProps>((
                 : placeholder)
             }
             className={cn(
-              "flex w-full items-center gap-2 border border-input bg-card text-left text-foreground transition-all hover:bg-muted/40",
-              "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15",
-              "disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-2xs",
+              "flex w-full items-center gap-2 border border-input bg-card text-left text-foreground transition-colors hover:bg-paper-2",
+              "focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px]",
+              "disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer",
               sizeClasses,
-              error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20",
+              error && "border-destructive",
               className
             )}
           >

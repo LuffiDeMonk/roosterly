@@ -13,63 +13,137 @@ export interface SyncStorage<Value> {
 }
 
 /**
- * SSR-safe storage for raw unquoted string values (such as auth tokens and active team IDs)
- * in localStorage. Ensures exact string matching for HTTP headers and multi-tab synchronization.
+ * Reads a non-httpOnly browser cookie by name. Returns null on SSR or if missing.
  */
-export function createRawStringStorage(storageKey: string): SyncStorage<string | null> {
+export function getBrowserCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const encodedName = `${encodeURIComponent(name)}=`;
+    const parts = document.cookie ? document.cookie.split(';') : [];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(encodedName)) {
+        return decodeURIComponent(trimmed.slice(encodedName.length));
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes a SameSite=Lax browser cookie for non-sensitive client UI preferences.
+ */
+export function setBrowserCookie(
+  name: string,
+  value: string,
+  maxAgeSeconds = 30 * 24 * 60 * 60
+): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const secureFlag =
+      typeof window !== 'undefined' && window.location.protocol === 'https:'
+        ? '; Secure'
+        : '';
+    document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(
+      value
+    )}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secureFlag}`;
+  } catch (err) {
+    console.error(`[Cookie Storage] Error setting cookie "${name}":`, err);
+  }
+}
+
+/**
+ * Deletes a client-accessible browser cookie by setting Max-Age=0.
+ */
+export function removeBrowserCookie(name: string): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const secureFlag =
+      typeof window !== 'undefined' && window.location.protocol === 'https:'
+        ? '; Secure'
+        : '';
+    document.cookie = `${encodeURIComponent(
+      name
+    )}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+  } catch {
+    // ignore cookie cleanup errors
+  }
+}
+
+/**
+ * SSR-safe storage for string values stored in browser cookies instead of localStorage.
+ */
+export function createCookieStringStorage(
+  cookieName: string,
+  maxAgeSeconds = 30 * 24 * 60 * 60
+): SyncStorage<string | null> {
   return {
     getItem: (_key: string, initialValue: string | null): string | null => {
       if (typeof window === 'undefined') return initialValue;
-      try {
-        const stored = localStorage.getItem(storageKey);
-        return stored !== null ? stored : initialValue;
-      } catch {
-        return initialValue;
-      }
+      const stored = getBrowserCookie(cookieName);
+      return stored !== null ? stored : initialValue;
     },
     setItem: (_key: string, newValue: string | null): void => {
       if (typeof window === 'undefined') return;
-      try {
-        if (newValue === null || newValue === undefined) {
-          localStorage.removeItem(storageKey);
-        } else {
-          localStorage.setItem(storageKey, newValue);
-        }
-      } catch (err) {
-        console.error(`[Jotai Storage] Error setting raw string "${storageKey}":`, err);
+      if (newValue === null || newValue === undefined) {
+        removeBrowserCookie(cookieName);
+      } else {
+        setBrowserCookie(cookieName, newValue, maxAgeSeconds);
       }
     },
     removeItem: (): void => {
       if (typeof window === 'undefined') return;
-      try {
-        localStorage.removeItem(storageKey);
-      } catch {}
-    },
-    subscribe: (_key: string, callback: (value: string | null) => void) => {
-      if (typeof window === 'undefined') return undefined;
-      const handler = (e: StorageEvent) => {
-        if (e.key === storageKey) {
-          callback(e.newValue);
-        }
-      };
-      window.addEventListener('storage', handler);
-      return () => window.removeEventListener('storage', handler);
+      removeBrowserCookie(cookieName);
     },
   };
 }
 
 /**
- * SSR-safe storage for JSON-serialized objects in localStorage.
- * Ensures compatibility with JSON-parsed user metadata and multi-tab synchronization.
+ * SSR-safe storage for JSON-serialized values in localStorage (used for logged-in user details).
  */
-export function createJsonStorage<T>(storageKey: string): SyncStorage<T> {
+export function createJsonStorage<T>(
+  storageKey: string,
+  validator?: (value: unknown) => value is T
+): SyncStorage<T> {
+  let lastRaw: string | null | undefined;
+  let lastValue: T;
+
+  const parseStored = (raw: string | null, initialValue: T): T => {
+    if (!raw) {
+      lastRaw = raw;
+      lastValue = initialValue;
+      return initialValue;
+    }
+
+    if (raw === lastRaw) {
+      return lastValue;
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (validator && !validator(parsed)) {
+        lastRaw = null;
+        lastValue = initialValue;
+        return initialValue;
+      }
+      lastRaw = raw;
+      lastValue = parsed as T;
+      return lastValue;
+    } catch {
+      lastRaw = null;
+      lastValue = initialValue;
+      return initialValue;
+    }
+  };
+
   return {
     getItem: (_key: string, initialValue: T): T => {
       if (typeof window === 'undefined') return initialValue;
       try {
         const raw = localStorage.getItem(storageKey);
-        if (!raw) return initialValue;
-        return JSON.parse(raw) as T;
+        return parseStored(raw, initialValue);
       } catch {
         return initialValue;
       }
@@ -78,9 +152,14 @@ export function createJsonStorage<T>(storageKey: string): SyncStorage<T> {
       if (typeof window === 'undefined') return;
       try {
         if (newValue === null || newValue === undefined) {
+          lastRaw = null;
+          lastValue = newValue;
           localStorage.removeItem(storageKey);
         } else {
-          localStorage.setItem(storageKey, JSON.stringify(newValue));
+          const serialized = JSON.stringify(newValue);
+          lastRaw = serialized;
+          lastValue = newValue;
+          localStorage.setItem(storageKey, serialized);
         }
       } catch (err) {
         console.error(`[Jotai Storage] Error setting JSON item "${storageKey}":`, err);
@@ -89,18 +168,17 @@ export function createJsonStorage<T>(storageKey: string): SyncStorage<T> {
     removeItem: (): void => {
       if (typeof window === 'undefined') return;
       try {
+        lastRaw = null;
         localStorage.removeItem(storageKey);
-      } catch {}
+      } catch {
+        // ignore storage error
+      }
     },
     subscribe: (_key: string, callback: (value: T) => void, initialValue: T) => {
       if (typeof window === 'undefined') return undefined;
       const handler = (e: StorageEvent) => {
-        if (e.key === storageKey) {
-          try {
-            callback(e.newValue ? JSON.parse(e.newValue) : initialValue);
-          } catch {
-            callback(initialValue);
-          }
+        if (e.storageArea === localStorage && e.key === storageKey) {
+          callback(parseStored(e.newValue, initialValue));
         }
       };
       window.addEventListener('storage', handler);

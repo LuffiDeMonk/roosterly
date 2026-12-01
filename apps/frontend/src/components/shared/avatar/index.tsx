@@ -28,7 +28,7 @@ export const AvatarFallback = forwardRef<
     ref={ref}
     data-slot="avatar-fallback"
     className={cn(
-      "flex h-full w-full items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 font-semibold text-xs text-foreground/80 select-none",
+      "flex h-full w-full items-center justify-center rounded-full bg-brand-soft font-semibold text-xs text-brand select-none",
       className
     )}
     {...props}
@@ -89,7 +89,7 @@ export const Avatar = forwardRef<
     const initials = getInitials(name);
 
     const sizeClasses = {
-      xs: "size-6 text-[10px]",
+      xs: "size-6 text-[11px]",
       sm: "size-8 text-xs",
       default: "size-10 text-sm",
       lg: "size-12 text-base",
@@ -107,7 +107,7 @@ export const Avatar = forwardRef<
           ref={ref}
           data-slot="avatar"
           className={cn(
-            "relative flex shrink-0 overflow-hidden ring-1 ring-black/[0.08] dark:ring-white/[0.12] transition-transform",
+            "relative flex shrink-0 overflow-hidden ring-1 ring-border transition-transform motion-reduce:transition-none",
             sizeClasses[size],
             shapeClasses[shape],
             className
@@ -124,7 +124,7 @@ export const Avatar = forwardRef<
         ref={ref}
         data-slot="avatar"
         className={cn(
-          "relative flex shrink-0 overflow-hidden ring-1 ring-black/[0.08] dark:ring-white/[0.12] transition-transform",
+          "relative flex shrink-0 overflow-hidden ring-1 ring-border transition-transform motion-reduce:transition-none",
           sizeClasses[size],
           shapeClasses[shape],
           className
