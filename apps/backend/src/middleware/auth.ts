@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const getJwtSecret = (): string =>
+export const getJwtSecret = (): string =>
   process.env.JWT_SECRET || 'roosterly-dev-jwt-secret-key-default-2026';
 
 export const generateToken = (user: {

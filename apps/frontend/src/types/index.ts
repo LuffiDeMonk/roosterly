@@ -20,6 +20,7 @@ export interface User {
   phone?: string;
   avatar?: string;
   avatarUrl?: string;
+  isEmailVerified?: boolean;
   department?: string;
   jobTitle?: string;
 }
@@ -81,11 +82,13 @@ export interface Assignment {
   _id: string;
   rosterId: string;
   teamId: string;
-  employeeId: string | { _id: string; firstName: string; lastName: string; email: string };
+  employeeId: string | { _id: string; name?: string; firstName?: string; lastName?: string; email?: string };
   shiftTypeId: string | ShiftType;
   date: string; // ISO date YYYY-MM-DD
-  startTime: string;
-  endTime: string;
+  startAt?: string;
+  endAt?: string;
+  startTime?: string;
+  endTime?: string;
   status: AssignmentStatus;
   notes?: string;
 }
@@ -103,6 +106,8 @@ export interface Roster {
 }
 
 export type SwapType = 'DIRECT' | 'BROADCAST';
+export type SwapTradePreference = 'any' | 'morning_preferred' | 'relief_only';
+export type SwapReasonCategory = 'Family' | 'Appointment' | 'Study' | 'Personal';
 export type SwapStatus =
   | 'OPEN'
   | 'ACCEPTED'
@@ -118,16 +123,22 @@ export interface SwapRequest {
   _id: string;
   teamId: string;
   requesterId: string | Partial<User>;
+  targetUserId?: string | Partial<User>;
   targetEmployeeId?: string | Partial<User>;
   requesterAssignmentId: string | Partial<Assignment>;
   targetAssignmentId?: string | Partial<Assignment>;
   type: SwapType;
+  tradePreference?: SwapTradePreference;
+  reasonCategory?: string;
   status: SwapStatus;
   reason?: string;
+  supervisorNote?: string;
   reviewedBy?: string | Partial<User>;
   reviewedAt?: string;
   reviewerNotes?: string;
+  expiresAt?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CoverageAssignedStaff {
@@ -220,7 +231,7 @@ export interface ShiftConflict {
   date: string;
   shiftTypeId?: string;
   message: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export type NotificationType =
@@ -246,7 +257,7 @@ export interface AppNotification {
   type: NotificationType;
   title: string;
   message: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   isRead: boolean;
   readAt?: string;
   createdAt: string;

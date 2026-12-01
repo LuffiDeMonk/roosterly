@@ -17,6 +17,8 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RosterRouteImport } from './routes/roster'
 import { Route as SwapsRouteImport } from './routes/swaps'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as SwapsIndexRouteImport } from './routes/swaps.index'
+import { Route as SwapsProposeRouteImport } from './routes/swaps.propose'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +60,16 @@ const TeamRoute = TeamRouteImport.update({
   path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwapsIndexRoute = SwapsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SwapsRoute,
+} as any)
+const SwapsProposeRoute = SwapsProposeRouteImport.update({
+  id: '/propose',
+  path: '/propose',
+  getParentRoute: () => SwapsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,8 +78,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
-  '/swaps': typeof SwapsRoute
+  '/swaps': typeof SwapsRouteWithChildren
   '/team': typeof TeamRoute
+  '/swaps/propose': typeof SwapsProposeRoute
+  '/swaps/': typeof SwapsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,8 +90,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
-  '/swaps': typeof SwapsRoute
   '/team': typeof TeamRoute
+  '/swaps/propose': typeof SwapsProposeRoute
+  '/swaps': typeof SwapsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -87,8 +102,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/roster': typeof RosterRoute
-  '/swaps': typeof SwapsRoute
+  '/swaps': typeof SwapsRouteWithChildren
   '/team': typeof TeamRoute
+  '/swaps/propose': typeof SwapsProposeRoute
+  '/swaps/': typeof SwapsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +118,8 @@ export interface FileRouteTypes {
     | '/roster'
     | '/swaps'
     | '/team'
+    | '/swaps/propose'
+    | '/swaps/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -109,8 +128,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/roster'
-    | '/swaps'
     | '/team'
+    | '/swaps/propose'
+    | '/swaps'
   id:
     | '__root__'
     | '/'
@@ -121,6 +141,8 @@ export interface FileRouteTypes {
     | '/roster'
     | '/swaps'
     | '/team'
+    | '/swaps/propose'
+    | '/swaps/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -130,7 +152,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   RosterRoute: typeof RosterRoute
-  SwapsRoute: typeof SwapsRoute
+  SwapsRoute: typeof SwapsRouteWithChildren
   TeamRoute: typeof TeamRoute
 }
 
@@ -192,8 +214,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/swaps/': {
+      id: '/swaps/'
+      path: '/'
+      fullPath: '/swaps/'
+      preLoaderRoute: typeof SwapsIndexRouteImport
+      parentRoute: typeof SwapsRoute
+    }
+    '/swaps/propose': {
+      id: '/swaps/propose'
+      path: '/propose'
+      fullPath: '/swaps/propose'
+      preLoaderRoute: typeof SwapsProposeRouteImport
+      parentRoute: typeof SwapsRoute
+    }
   }
 }
+
+interface SwapsRouteChildren {
+  SwapsProposeRoute: typeof SwapsProposeRoute
+  SwapsIndexRoute: typeof SwapsIndexRoute
+}
+
+const SwapsRouteChildren: SwapsRouteChildren = {
+  SwapsProposeRoute: SwapsProposeRoute,
+  SwapsIndexRoute: SwapsIndexRoute,
+}
+
+const SwapsRouteWithChildren = SwapsRoute._addFileChildren(SwapsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -202,7 +250,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   RosterRoute: RosterRoute,
-  SwapsRoute: SwapsRoute,
+  SwapsRoute: SwapsRouteWithChildren,
   TeamRoute: TeamRoute,
 }
 export const routeTree = rootRouteImport

@@ -14,15 +14,23 @@ export function useSwapsQuery(teamId?: string) {
   return useQuery(swapQueries.fetchSwapsListQueryOptions(teamId));
 }
 
+export function useSwapDetailQuery(swapId?: string) {
+  return useQuery(swapQueries.fetchSwapDetailQueryOptions(swapId));
+}
+
+export function useEligibleSwapShiftsQuery(teamId?: string) {
+  return useQuery(swapQueries.fetchEligibleSwapShiftsQueryOptions(teamId));
+}
+
 export function useClaimSwapMutation(teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     ...swapQueries.claimSwapMutationOptions(),
     onSuccess: (data) => {
-      if (data?.success) {
-        toast.success('Shift claim submitted! Awaiting supervisor approval.');
-        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+      if (data?.swap || data?.success) {
+        toast.success('Shift swap accepted! Awaiting in-charge approval.');
+        queryClient.invalidateQueries({ queryKey: swapKeys.all });
         queryClient.invalidateQueries({
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
@@ -64,13 +72,13 @@ export function useReviewSwapMutation(teamId?: string) {
   return useMutation({
     ...swapQueries.reviewSwapMutationOptions(),
     onSuccess: ({ data, action }) => {
-      if (data?.success) {
+      if (data?.swap || data?.success) {
         toast.success(
           action === 'APPROVE'
-            ? 'Shift swap approved! Schedule updated atomically.'
+            ? 'Swap approved. Roster updated.'
             : 'Shift swap rejected.'
         );
-        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        queryClient.invalidateQueries({ queryKey: swapKeys.all });
         queryClient.invalidateQueries({
           queryKey: teamId ? rosterKeys.team(teamId) : rosterKeys.all,
         });
@@ -94,8 +102,8 @@ export function useCreateSwapMutation(teamId?: string) {
     ...swapQueries.createSwapMutationOptions(),
     onSuccess: (data) => {
       if (data?.swap || data?.success) {
-        toast.success('Swap request created! Colleague notifications dispatched.');
-        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+        toast.success('Swap request created! Team notifications dispatched.');
+        queryClient.invalidateQueries({ queryKey: swapKeys.all });
         queryClient.invalidateQueries({
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
@@ -115,9 +123,9 @@ export function useCancelSwapMutation(teamId?: string) {
   return useMutation({
     ...swapQueries.cancelSwapMutationOptions(),
     onSuccess: (data) => {
-      if (data?.success) {
-        toast.success('Shift swap request cancelled');
-        queryClient.invalidateQueries({ queryKey: swapKeys.list({ teamId }) });
+      if (data?.swap || data?.success) {
+        toast.success('Shift swap request withdrawn');
+        queryClient.invalidateQueries({ queryKey: swapKeys.all });
         queryClient.invalidateQueries({
           queryKey: teamId ? inChargeKeys.team(teamId) : inChargeKeys.all,
         });
@@ -126,7 +134,7 @@ export function useCancelSwapMutation(teamId?: string) {
       }
     },
     onError: (err) => {
-      toast.error(getApiErrorMessage(err, 'Failed to cancel swap request'));
+      toast.error(getApiErrorMessage(err, 'Failed to withdraw swap request'));
     },
   });
 }

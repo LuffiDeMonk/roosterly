@@ -22,7 +22,7 @@ export function Spinner({ className, size = "default", ...props }: SpinnerProps)
       className={cn("inline-flex items-center justify-center text-muted-foreground", className)}
       {...props}
     >
-      <Loader2 className={cn("animate-spin", sizeClasses[size])} />
+      <Loader2 className={cn("animate-spin motion-reduce:animate-[spin_4s_linear_infinite]", sizeClasses[size])} />
     </span>
   );
 }

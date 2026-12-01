@@ -1,19 +1,32 @@
-import React, { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
+import React, { useContext, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { createSingletonContext } from './create-singleton-context';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { isCancel } from 'axios';
+import { useNavigate } from '@tanstack/react-router';
 import api from '@/api/axios';
 import { queryClient } from '@/lib/query-client';
 import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import type { User, Membership } from '@/types';
 import {
-  tokenAtom,
   userAtom,
   membershipsAtom,
   authLoadingAtom,
   setAuthSessionAtom,
-  clearAuthSessionAtom,
-  TOKEN_STORAGE_KEY,
-  USER_STORAGE_KEY,
+  updateUserAtom,
 } from '@/store/auth-atoms';
+import {
+  ACTIVE_TEAM_COOKIE_KEY,
+  clearFullSessionAtom,
+} from '@/store/team-atoms';
+import { removeBrowserCookie } from '@/store/storage-utils';
+
+const LEGACY_LOCAL_STORAGE_KEYS = [
+  'roosterly_token',
+  'roosterly_active_team_id',
+  'roosterly_current_team',
+  'roosterly_teams',
+  'google_auth_event',
+];
 
 interface RegisterPayload {
   email: string;
@@ -30,96 +43,119 @@ interface RegisterPayload {
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   memberships: Membership[];
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   register: (payload: RegisterPayload) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<User | null>;
+  applyAuthSession: (user: User, memberships?: Membership[]) => void;
+  updateUser: (updates: Partial<User>) => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createSingletonContext<AuthContextType>('roosterly.AuthContext');
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useAtom(userAtom);
-  const [token, setToken] = useAtom(tokenAtom);
-  const [memberships, setMemberships] = useAtom(membershipsAtom);
+  const user = useAtomValue(userAtom);
+  const memberships = useAtomValue(membershipsAtom);
   const [isLoading, setIsLoading] = useAtom(authLoadingAtom);
   const setAuthSession = useSetAtom(setAuthSessionAtom);
-  const clearAuthSession = useSetAtom(clearAuthSessionAtom);
+  const clearFullSession = useSetAtom(clearFullSessionAtom);
+  const updateUser = useSetAtom(updateUserAtom);
+  const navigate = useNavigate();
+  const initializedRef = useRef(false);
+  const authEpochRef = useRef(0);
+
+  const purgeLegacyLocalStorageKeys = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    for (const key of LEGACY_LOCAL_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // ignore localStorage access failures
+      }
+    }
+  }, []);
 
   const clearLocalAuth = useCallback(() => {
-    clearAuthSession();
+    authEpochRef.current += 1;
+    clearFullSession();
     queryClient.clear();
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.removeItem(USER_STORAGE_KEY);
-      localStorage.removeItem('roosterly_active_team_id');
-      localStorage.removeItem('roosterly_current_team');
-      localStorage.removeItem('roosterly_teams');
+      purgeLegacyLocalStorageKeys();
+      removeBrowserCookie(ACTIVE_TEAM_COOKIE_KEY);
     }
-  }, [clearAuthSession]);
+  }, [clearFullSession, purgeLegacyLocalStorageKeys]);
+
+  const applyAuthSession = useCallback(
+    (nextUser: User, nextMemberships: Membership[] = []) => {
+      authEpochRef.current += 1;
+      purgeLegacyLocalStorageKeys();
+      setAuthSession({
+        user: nextUser,
+        memberships: nextMemberships,
+      });
+    },
+    [purgeLegacyLocalStorageKeys, setAuthSession]
+  );
 
   const logout = useCallback(async () => {
+    authEpochRef.current += 1;
     try {
-      await api.post('/api/auth/logout');
+      await api.post('/api/auth/logout', undefined, { timeout: 5000 });
     } catch (err) {
       console.error('Logout API call failed:', err);
     } finally {
       clearLocalAuth();
+      if (typeof window !== 'undefined') {
+        void navigate({ to: '/login', replace: true });
+      }
     }
-  }, [clearLocalAuth]);
+  }, [clearLocalAuth, navigate]);
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async (): Promise<User | null> => {
+    const requestEpoch = authEpochRef.current;
     try {
       const res = await api.get('/api/auth/me');
-      if (res.data?.success && res.data.user) {
-        setUser(res.data.user);
-        setMemberships(res.data.memberships || []);
+      if (authEpochRef.current !== requestEpoch) {
+        return null;
       }
-    } catch (err: unknown) {
-      console.error('Failed to refresh user profile:', err);
+      if (res.data?.success && res.data.user) {
+        applyAuthSession(res.data.user, res.data.memberships || []);
+        return res.data.user as User;
+      }
       clearLocalAuth();
+      return null;
+    } catch (err) {
+      if (!isCancel(err) && authEpochRef.current === requestEpoch) {
+        clearLocalAuth();
+      }
+      return null;
     }
-  }, [clearLocalAuth, setUser, setMemberships]);
+  }, [applyAuthSession, clearLocalAuth]);
 
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
     const initializeAuth = async () => {
       if (typeof window !== 'undefined') {
-        const storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
-        const storedUser = localStorage.getItem(USER_STORAGE_KEY);
-
-        if (storedToken && !token) {
-          setToken(storedToken);
-        }
-        if (storedUser && !user) {
-          try {
-            setUser(JSON.parse(storedUser));
-          } catch {
-            localStorage.removeItem(USER_STORAGE_KEY);
-          }
-        }
-        // Validate session via httpOnly cookie or stored token
+        purgeLegacyLocalStorageKeys();
         await refreshUser();
       }
       setIsLoading(false);
     };
 
-    initializeAuth();
-  }, [refreshUser, token, user, setToken, setUser, setIsLoading]);
+    void initializeAuth();
+  }, [purgeLegacyLocalStorageKeys, refreshUser, setIsLoading]);
 
   const login = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
     setIsLoading(true);
     try {
       const res = await api.post('/api/auth/login', { email, password });
-      if (res.data?.success && res.data.token) {
-        setAuthSession({
-          token: res.data.token,
-          user: res.data.user,
-          memberships: res.data.memberships || [],
-        });
+      if (res.data?.success && res.data.user) {
+        applyAuthSession(res.data.user, res.data.memberships || []);
         return { success: true };
       }
       return { success: false, message: toSafeErrorMessage(res.data, 'Login failed') };
@@ -134,12 +170,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(true);
     try {
       const res = await api.post('/api/auth/register', payload);
-      if (res.data?.success && res.data.token) {
-        setAuthSession({
-          token: res.data.token,
-          user: res.data.user,
-          memberships: res.data.memberships || [],
-        });
+      if (res.data?.success && res.data.user) {
+        applyAuthSession(res.data.user, res.data.memberships || []);
         return { success: true };
       }
       return { success: false, message: toSafeErrorMessage(res.data, 'Registration failed') };
@@ -154,7 +186,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     <AuthContext.Provider
       value={{
         user,
-        token,
         memberships,
         isLoading,
         isAuthenticated: !!user,
@@ -162,6 +193,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         register,
         logout,
         refreshUser,
+        applyAuthSession,
+        updateUser,
       }}
     >
       {children}

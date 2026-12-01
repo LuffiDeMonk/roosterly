@@ -1,67 +1,85 @@
 import { atom } from 'jotai';
-import { atomWithStorage } from 'jotai/utils';
+import { atomWithStorage, RESET } from 'jotai/utils';
 import type { User, Membership, UserRole } from '@/types';
-import { createRawStringStorage, createJsonStorage } from './storage-utils';
+import { createJsonStorage } from './storage-utils';
 
-export const TOKEN_STORAGE_KEY = 'roosterly_token';
 export const USER_STORAGE_KEY = 'roosterly_user';
+export const MEMBERSHIPS_STORAGE_KEY = 'roosterly_memberships';
 
 /**
- * Synchronous client-side token restoration from localStorage to eliminate SSR/hydration flicker.
+ * Extracts only non-sensitive logged-in user details for Jotai/localStorage caching.
  */
-export const getInitialToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+export const extractStoredUserDetails = (user: User): User => ({
+  _id: user._id,
+  email: user.email,
+  name: user.name,
+  firstName: user.firstName,
+  lastName: user.lastName,
+  roles: user.roles,
+  status: user.status,
+  phone: user.phone,
+  avatar: user.avatar,
+  avatarUrl: user.avatarUrl,
+  department: user.department,
+  jobTitle: user.jobTitle,
+  isEmailVerified: user.isEmailVerified,
+});
+
+const isValidStoredUser = (value: unknown): value is User | null => {
+  if (value === null) return true;
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<User>;
+  return Boolean(candidate._id && candidate.email);
 };
+
+const isValidStoredMemberships = (value: unknown): value is Membership[] =>
+  Array.isArray(value);
+
+const userStorage = createJsonStorage<User | null>(USER_STORAGE_KEY, isValidStoredUser);
+const membershipsStorage = createJsonStorage<Membership[]>(
+  MEMBERSHIPS_STORAGE_KEY,
+  isValidStoredMemberships
+);
 
 /**
  * Synchronous client-side user restoration from localStorage to eliminate SSR/hydration flicker.
  */
 export const getInitialUser = (): User | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as User) : null;
-  } catch {
-    return null;
-  }
+  return userStorage.getItem(USER_STORAGE_KEY, null);
+};
+
+/**
+ * Synchronous client-side team memberships restoration from localStorage.
+ */
+export const getInitialMemberships = (): Membership[] => {
+  return membershipsStorage.getItem(MEMBERSHIPS_STORAGE_KEY, []);
 };
 
 // --- Core Client Authentication Atoms ---
 
 /**
- * Stores the active JWT authentication token.
- * Synchronized with localStorage ('roosterly_token').
- */
-export const tokenAtom = atomWithStorage<string | null>(
-  TOKEN_STORAGE_KEY,
-  getInitialToken(),
-  createRawStringStorage(TOKEN_STORAGE_KEY),
-  { getOnInit: true }
-);
-
-/**
- * Stores the authenticated user profile information.
- * Synchronized with localStorage ('roosterly_user').
+ * Stores the authenticated user profile details in Jotai state and localStorage ('roosterly_user').
+ * Session JWT remains strictly in httpOnly cookies.
  */
 export const userAtom = atomWithStorage<User | null>(
   USER_STORAGE_KEY,
-  getInitialUser(),
-  createJsonStorage<User | null>(USER_STORAGE_KEY),
+  null,
+  userStorage,
   { getOnInit: true }
 );
 
 /**
- * Stores the list of team memberships associated with the logged-in client.
+ * Stores the logged-in user's team memberships in Jotai state and localStorage ('roosterly_memberships').
  */
-export const membershipsAtom = atom<Membership[]>([]);
+export const membershipsAtom = atomWithStorage<Membership[]>(
+  MEMBERSHIPS_STORAGE_KEY,
+  [],
+  membershipsStorage,
+  { getOnInit: true }
+);
 
 /**
- * Loading state during auth verification, token exchange, or profile refresh.
+ * Loading state during auth verification or profile refresh.
  * If user is already available in client state, does not block UI.
  */
 export const authLoadingAtom = atom<boolean>(
@@ -125,18 +143,16 @@ export const isPlatformAdminAtom = atom<boolean>((get) => {
 
 export interface SetAuthSessionPayload {
   user: User;
-  token: string;
   memberships?: Membership[];
 }
 
 /**
- * Atom action to set full auth session (token, user profile, memberships).
+ * Atom action to set user session details in client state (auth JWT lives strictly in httpOnly cookies).
  */
 export const setAuthSessionAtom = atom(
   null,
   (_get, set, payload: SetAuthSessionPayload) => {
-    set(tokenAtom, payload.token);
-    set(userAtom, payload.user);
+    set(userAtom, extractStoredUserDetails(payload.user));
     set(membershipsAtom, payload.memberships || []);
     set(authLoadingAtom, false);
     set(authInitializedAtom, true);
@@ -147,10 +163,10 @@ export const setAuthSessionAtom = atom(
  * Atom action to clear all client authentication information on logout or session expiry.
  */
 export const clearAuthSessionAtom = atom(null, (_get, set) => {
-  set(tokenAtom, null);
-  set(userAtom, null);
-  set(membershipsAtom, []);
+  set(userAtom, RESET);
+  set(membershipsAtom, RESET);
   set(authLoadingAtom, false);
+  set(authInitializedAtom, true);
 });
 
 /**
@@ -159,6 +175,6 @@ export const clearAuthSessionAtom = atom(null, (_get, set) => {
 export const updateUserAtom = atom(null, (get, set, updates: Partial<User>) => {
   const current = get(userAtom);
   if (current) {
-    set(userAtom, { ...current, ...updates });
+    set(userAtom, extractStoredUserDetails({ ...current, ...updates }));
   }
 });

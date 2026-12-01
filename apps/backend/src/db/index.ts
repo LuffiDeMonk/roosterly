@@ -1,15 +1,7 @@
 import mongoose from 'mongoose';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
+import { loadBackendEnv } from '../utils/load-env.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Ensure .env is loaded from cwd and monorepo roots
-dotenv.config();
-dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+loadBackendEnv();
 
 let isConnected = false;
 

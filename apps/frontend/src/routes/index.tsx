@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@/context/auth-context";
 import { useTeam } from "@/context/team-context";
@@ -9,19 +9,16 @@ import {
   Button,
   Card,
   CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   Badge,
   toast,
 } from "@/components/shared";
-import { CreateSwapDialog } from "@/components/swaps/create-swap-dialog";
 import {
   Calendar,
   Repeat,
   ShieldCheck,
   Users,
-  Sparkles,
+  ClipboardList,
   ArrowRight,
   Hospital,
   Clock,
@@ -30,7 +27,13 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import { WardWorkbenchHero } from "@/components/landing/ward-workbench";
 import type { Assignment, ShiftType, SwapRequest } from "@/types";
+import {
+  extractUserAssignmentsFromRoster,
+  formatTimeRange12Hr,
+  isAssignmentSwappable,
+} from "@/lib/roster-utils";
 
 export const Route = createFileRoute("/")({
   component: HomeComponent,
@@ -39,6 +42,7 @@ export const Route = createFileRoute("/")({
 function HomeComponent() {
   const { user, isAuthenticated } = useAuth();
   const { currentTeam, isSupervisor } = useTeam();
+  const navigate = useNavigate();
 
   // Anchor to current Monday
   const formatDateYMD = (date: Date): string => {
@@ -71,10 +75,7 @@ function HomeComponent() {
   const pendingJoinCount = inChargeData?.pendingMembersCount || 0;
 
   const [copiedCode, setCopiedCode] = useState(false);
-  const [swapModalOpen, setSwapModalOpen] = useState(false);
-  const [selectedSwapAssignmentId, setSelectedSwapAssignmentId] = useState<
-    string | undefined
-  >(undefined);
+  const [activePhase, setActivePhase] = useState<0 | 1 | 2>(2);
 
   const handleCopyCode = () => {
     if (currentTeam?.code) {
@@ -87,15 +88,11 @@ function HomeComponent() {
 
   // If user is authenticated, render the Clinical Dashboard
   if (isAuthenticated && user) {
-    const assignments: Assignment[] = rosterData?.assignments || [];
     const shiftTypes: ShiftType[] = rosterData?.shiftTypes || [];
-
-    // Filter user's assignments for this week
-    const userAssignments = assignments.filter((a) => {
-      const empId =
-        typeof a.employeeId === "object" ? a.employeeId?._id : a.employeeId;
-      return empId === user._id;
-    });
+    const userAssignments: Assignment[] = extractUserAssignmentsFromRoster(
+      rosterData,
+      user._id,
+    );
 
     // Find next shift today or upcoming
     const sortedAssignments = [...userAssignments].sort(
@@ -130,52 +127,54 @@ function HomeComponent() {
           : "Good evening";
 
     return (
-      <div className="container mx-auto max-w-5xl py-8 px-4 sm:px-6 space-y-8">
-        {/* Welcome Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border/50 pb-6">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                {greeting}, {user.firstName || "Nurse"} 👋
+      <div className="hm-container py-8 space-y-8">
+        {/* Welcome Banner (30% Deep Aegean Clinical Anchor) */}
+        <div className="ward-banner rounded-[var(--radius-card)] p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-brand-banner-ink">
+                {greeting}, {user.firstName || "Nurse"}
               </h1>
               {isSupervisor && (
                 <Badge
                   variant="outline"
-                  className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-500/30"
+                  className="text-xs bg-white/15 text-brand-banner-ink border-white/25"
                 >
                   Supervisor
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {today.toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-              {currentTeam ? ` • Ward: ${currentTeam.name}` : ""}
+            <p className="text-xs text-brand-banner-muted flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                {today.toLocaleDateString("en-US", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </span>
+              {currentTeam ? <span>• Ward: {currentTeam.name}</span> : null}
             </p>
           </div>
 
           {currentTeam && (
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/70 bg-card text-xs shadow-2xs">
-                <Hospital className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="font-semibold text-foreground">
+              <div className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-input)] border border-white/20 bg-white/10 text-xs text-brand-banner-ink backdrop-blur-xs">
+                <Hospital className="h-3.5 w-3.5 text-brand-banner-muted shrink-0" />
+                <span className="font-semibold">
                   {currentTeam.name}
                 </span>
-                <span className="text-muted-foreground font-mono">
+                <span className="text-brand-banner-muted font-mono">
                   ({currentTeam.code})
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="p-1 hover:text-foreground text-muted-foreground transition-colors cursor-pointer"
+                  className="p-1 hover:bg-white/15 rounded-md text-brand-banner-muted hover:text-brand-banner-ink transition-colors cursor-pointer"
                   title="Copy Ward Access Code"
                 >
                   {copiedCode ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-success" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -188,15 +187,15 @@ function HomeComponent() {
         {/* 4 Stat Overview Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Next Shift */}
-          <Card className="border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+          <Card className="border border-border hover:border-brand/40 transition-colors">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   Your Next Shift
                 </span>
-                <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600">
+                <span className="p-1.5 rounded-[var(--radius-input)] bg-brand-soft text-brand">
                   <Clock className="h-3.5 w-3.5" />
-                </div>
+                </span>
               </div>
             </CardHeader>
             <CardContent>
@@ -205,13 +204,15 @@ function HomeComponent() {
                   <div className="flex items-center gap-2">
                     <Badge
                       variant="secondary"
-                      className="text-xs font-bold"
+                      className="text-xs font-semibold"
                       style={{
-                        backgroundColor: upcomingShiftType.colorBg || "#E0F2FE",
-                        color: upcomingShiftType.colorText || "#0369A1",
+                        backgroundColor:
+                          upcomingShiftType.colorBg || "var(--shift-default-bg)",
+                        color:
+                          upcomingShiftType.colorText || "var(--shift-default-fg)",
                       }}
                     >
-                      {upcomingShiftType.shortCode} • {upcomingShiftType.name}
+                      {upcomingShiftType.shortCode} ({upcomingShiftType.name})
                     </Badge>
                   </div>
                   <p className="text-xs font-semibold text-foreground pt-1">
@@ -221,8 +222,8 @@ function HomeComponent() {
                       day: "numeric",
                     })}
                   </p>
-                  <p className="text-[11px] text-muted-foreground font-mono">
-                    {upcomingShiftType.startTime} – {upcomingShiftType.endTime}
+                  <p className="text-xs text-muted-foreground font-mono fig">
+                    {upcomingShiftType.startTime} to {upcomingShiftType.endTime}
                   </p>
                 </div>
               ) : (
@@ -230,7 +231,7 @@ function HomeComponent() {
                   <span className="text-sm font-semibold text-foreground">
                     Rest Day (RDO)
                   </span>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     No upcoming shifts scheduled this week.
                   </p>
                 </div>
@@ -239,26 +240,26 @@ function HomeComponent() {
           </Card>
 
           {/* Card 2: Total Week Shifts */}
-          <Card className="border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+          <Card className="border border-border hover:border-brand/40 transition-colors">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   Week Commitments
                 </span>
-                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600">
+                <span className="p-1.5 rounded-[var(--radius-input)] bg-brand-soft text-brand">
                   <Calendar className="h-3.5 w-3.5" />
-                </div>
+                </span>
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-1">
-                <div className="text-2xl font-bold tracking-tight text-foreground">
+                <div className="text-2xl font-semibold tracking-tight text-foreground fig">
                   {userAssignments.length}
-                  <span className="text-xs font-normal text-muted-foreground ml-1.5">
+                  <span className="text-xs font-normal text-muted-foreground ml-1.5 font-sans">
                     shifts scheduled
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   approx. {userAssignments.length * 8} clinical hours
                 </p>
               </div>
@@ -266,28 +267,28 @@ function HomeComponent() {
           </Card>
 
           {/* Card 3: Shift Swaps */}
-          <Card className="border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+          <Card className="border border-border hover:border-brand/40 transition-colors">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   Open Shift Swaps
                 </span>
-                <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600">
+                <span className="p-1.5 rounded-[var(--radius-input)] bg-signal-soft text-signal-deep">
                   <Repeat className="h-3.5 w-3.5" />
-                </div>
+                </span>
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-1">
-                <div className="text-2xl font-bold tracking-tight text-foreground">
+                <div className="text-2xl font-semibold tracking-tight text-foreground fig">
                   {openBroadcastCount}
-                  <span className="text-xs font-normal text-muted-foreground ml-1.5">
+                  <span className="text-xs font-normal text-muted-foreground ml-1.5 font-sans">
                     available
                   </span>
                 </div>
                 <Link
                   to="/swaps"
-                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
+                  className="text-xs text-signal-deep hover:underline font-semibold inline-flex items-center gap-1"
                 >
                   <span>Browse broadcasts</span>
                   <ArrowRight className="h-3 w-3" />
@@ -297,27 +298,29 @@ function HomeComponent() {
           </Card>
 
           {/* Card 4: Staffing Health / Supervisor Review */}
-          <Card className="border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+          <Card className="border border-border hover:border-brand/40 transition-colors">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   {isSupervisor ? "Review Pending" : "Ward Roster"}
                 </span>
-                <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600">
-                  {isSupervisor ? (
+                {isSupervisor ? (
+                  <span className="p-1.5 rounded-[var(--radius-input)] bg-signal-soft text-signal-deep">
                     <ShieldAlert className="h-3.5 w-3.5" />
-                  ) : (
+                  </span>
+                ) : (
+                  <span className="p-1.5 rounded-[var(--radius-input)] bg-success-bg text-success">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                  )}
-                </div>
+                  </span>
+                )}
               </div>
             </CardHeader>
             <CardContent>
               {isSupervisor ? (
                 <div className="space-y-1">
-                  <div className="text-2xl font-bold tracking-tight text-foreground">
+                  <div className="text-2xl font-semibold tracking-tight text-foreground fig">
                     {pendingReviewCount + pendingJoinCount}
-                    <span className="text-xs font-normal text-muted-foreground ml-1.5">
+                    <span className="text-xs font-normal text-muted-foreground ml-1.5 font-sans">
                       pending action
                       {pendingReviewCount + pendingJoinCount === 1 ? "" : "s"}
                     </span>
@@ -326,7 +329,7 @@ function HomeComponent() {
                     {pendingJoinCount > 0 && (
                       <Link
                         to="/team"
-                        className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-medium inline-flex items-center gap-1"
+                        className="text-xs text-warning hover:underline font-medium inline-flex items-center gap-1"
                       >
                         <span>
                           {pendingJoinCount} join request
@@ -337,7 +340,7 @@ function HomeComponent() {
                     )}
                     <Link
                       to="/swaps"
-                      className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
+                      className="text-xs text-brand hover:underline font-semibold inline-flex items-center gap-1"
                     >
                       <span>
                         {pendingReviewCount} swap review
@@ -349,13 +352,13 @@ function HomeComponent() {
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-success">
                     <ShieldCheck className="h-4 w-4" />
                     <span>Schedule Active</span>
                   </div>
                   <Link
                     to="/roster"
-                    className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
+                    className="text-xs text-brand hover:underline font-semibold inline-flex items-center gap-1"
                   >
                     <span>View weekly roster</span>
                     <ArrowRight className="h-3 w-3" />
@@ -371,13 +374,13 @@ function HomeComponent() {
           {/* Left: Your Shifts this Week */}
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-brand" />
                 Your Shifts This Week
               </h2>
               <Link
                 to="/roster"
-                className="text-xs text-primary font-medium hover:underline inline-flex items-center gap-1"
+                className="text-xs text-brand font-semibold hover:underline inline-flex items-center gap-1"
               >
                 <span>View Full Roster</span>
                 <ArrowRight className="h-3 w-3" />
@@ -385,12 +388,12 @@ function HomeComponent() {
             </div>
 
             {rosterLoading ? (
-              <div className="p-8 text-center text-xs text-muted-foreground border rounded-xl">
-                Loading shift schedule...
+              <div className="p-8 text-center text-xs text-muted-foreground border border-border rounded-[var(--radius-card)] bg-card">
+                Loading shift schedule…
               </div>
             ) : userAssignments.length === 0 ? (
-              <Card className="border border-dashed p-6 text-center">
-                <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+              <Card className="border border-dashed border-brand/25 bg-brand-surface/40 p-6 text-center">
+                <Calendar className="h-8 w-8 text-brand mx-auto mb-2 opacity-60" />
                 <h3 className="text-sm font-semibold text-foreground">
                   No Shifts Scheduled This Week
                 </h3>
@@ -413,10 +416,10 @@ function HomeComponent() {
                   return (
                     <Card
                       key={a._id}
-                      className={`border border-border/80 shadow-2xs transition-all ${
+                      className={`border border-border transition-colors ${
                         isPast
-                          ? "opacity-60 bg-muted/20"
-                          : "hover:border-primary/40"
+                          ? "opacity-60 bg-muted/30"
+                          : "hover:border-brand/40"
                       }`}
                     >
                       <CardContent className="p-4 flex items-center justify-between gap-3">
@@ -432,30 +435,34 @@ function HomeComponent() {
                             <div className="flex items-center gap-1.5">
                               <Badge
                                 variant="secondary"
-                                className="text-[10px]"
+                                className="text-xs"
                                 style={{
-                                  backgroundColor: shift.colorBg || "#E0F2FE",
-                                  color: shift.colorText || "#0369A1",
+                                  backgroundColor:
+                                    shift.colorBg || "var(--shift-default-bg)",
+                                  color:
+                                    shift.colorText || "var(--shift-default-fg)",
                                 }}
                               >
                                 {shift.shortCode}
                               </Badge>
-                              <span className="text-[11px] text-muted-foreground font-mono">
-                                {shift.startTime}–{shift.endTime}
+                              <span className="text-xs text-muted-foreground font-mono fig">
+                                {formatTimeRange12Hr(shift.startTime, shift.endTime)}
                               </span>
                             </div>
                           )}
                         </div>
 
-                        {!isPast && (
+                        {isAssignmentSwappable(a, rosterData?.roster?.status) && (
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              setSelectedSwapAssignmentId(a._id);
-                              setSwapModalOpen(true);
+                              void navigate({
+                                to: "/swaps/propose",
+                                search: { shiftId: a._id },
+                              });
                             }}
-                            className="h-7 text-[11px] gap-1 border-primary/20 hover:bg-primary/5"
+                            className="h-8 text-xs gap-1"
                           >
                             <Repeat className="h-3 w-3" />
                             Swap
@@ -471,14 +478,14 @@ function HomeComponent() {
 
           {/* Right: Quick Action Hub */}
           <div className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-brand" />
               Quick Actions
             </h2>
 
             <div className="space-y-2">
               <Link to="/roster" className="block">
-                <Button className="w-full justify-between h-10 text-xs shadow-xs font-semibold">
+                <Button variant="accent" className="w-full justify-between h-10 text-xs font-semibold">
                   <span className="flex items-center gap-2">
                     <Calendar className="h-4 w-4" />
                     Open Weekly Matrix
@@ -487,28 +494,26 @@ function HomeComponent() {
                 </Button>
               </Link>
 
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelectedSwapAssignmentId(undefined);
-                  setSwapModalOpen(true);
-                }}
-                className="w-full justify-between h-10 text-xs font-medium border-border/80"
-              >
-                <span className="flex items-center gap-2">
-                  <Repeat className="h-4 w-4 text-purple-600" />
-                  Request Shift Swap / Trade
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </Button>
+              <Link to="/swaps/propose" className="block">
+                <Button
+                  variant="outline"
+                  className="w-full justify-between h-10 text-xs font-medium"
+                >
+                  <span className="flex items-center gap-2">
+                    <Repeat className="h-4 w-4 text-brand" />
+                    Request Shift Swap / Trade
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </Link>
 
               <Link to="/leaves" className="block">
                 <Button
                   variant="outline"
-                  className="w-full justify-between h-10 text-xs font-medium border-border/80"
+                  className="w-full justify-between h-10 text-xs font-medium"
                 >
                   <span className="flex items-center gap-2">
-                    <CalendarDays className="h-4 w-4 text-amber-600" />
+                    <CalendarDays className="h-4 w-4 text-brand" />
                     Book Leave & Availability
                   </span>
                   <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -519,10 +524,10 @@ function HomeComponent() {
                 <Link to="/incharge" className="block">
                   <Button
                     variant="outline"
-                    className="w-full justify-between h-10 text-xs font-medium border-border/80"
+                    className="w-full justify-between h-10 text-xs font-medium"
                   >
                     <span className="flex items-center gap-2">
-                      <ShieldAlert className="h-4 w-4 text-red-600" />
+                      <ShieldAlert className="h-4 w-4 text-signal-deep" />
                       In-Charge Staffing Oversight
                     </span>
                     <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -533,10 +538,10 @@ function HomeComponent() {
               <Link to="/team" className="block">
                 <Button
                   variant="outline"
-                  className="w-full justify-between h-10 text-xs font-medium border-border/80"
+                  className="w-full justify-between h-10 text-xs font-medium"
                 >
                   <span className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-blue-600" />
+                    <Users className="h-4 w-4 text-brand" />
                     Ward Staff Directory
                   </span>
                   <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -545,237 +550,363 @@ function HomeComponent() {
             </div>
           </div>
         </div>
-
-        {/* Create Swap Modal */}
-        <CreateSwapDialog
-          open={swapModalOpen}
-          onOpenChange={setSwapModalOpen}
-          initialAssignmentId={selectedSwapAssignmentId}
-        />
       </div>
     );
   }
 
   // If not authenticated, render landing page
+  const swapPhases = [
+    {
+      step: "01",
+      title: "Propose a direct trade or team notice",
+      detail:
+        "Pick an upcoming shift from the next 28 days on a published roster. Send a 1-to-1 trade to a colleague or open a ward-wide notice for cover.",
+      status: "Open offer",
+    },
+    {
+      step: "02",
+      title: "Peer accepts with turnaround checks",
+      detail:
+        "Teammates review the shift window and reply directly or claim an open broadcast. Leave clashes and short rest intervals are flagged before submission.",
+      status: "Pending review",
+    },
+    {
+      step: "03",
+      title: "In-charge supervisor signs off once",
+      detail:
+        "Supervisors inspect both shifts side by side and approve or reject with remarks. Approved trades update the ward roster atomically.",
+      status: "Approved",
+    },
+  ];
+
   return (
-    <div className="container mx-auto max-w-5xl py-12 px-4 sm:px-6 space-y-12">
-      {/* Hero Header */}
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold shadow-2xs">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Clinical Workforce Scheduling & Shift OS</span>
-        </div>
+    <div>
+      {/* Stage Hero */}
+      <section className="coral-desk border-b border-rule -mt-[68px] pt-[68px]">
+        <div className="hm-container min-h-[calc(100dvh-68px)] flex items-center py-8 sm:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-12 w-full">
+            <div className="lg:col-span-5 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft text-brand border border-brand/20 text-xs font-semibold">
+                <span className="h-1.5 w-1.5 rounded-full bg-signal" />
+                <span>Clinical Ward Scheduling · 7-Day Matrix</span>
+              </div>
 
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-tight">
-          Calm, Patient-Safe Rostering for Clinical Teams
-        </h1>
+              <h1 className="text-[clamp(2.5rem,4.4vw,4.5rem)] font-semibold leading-[1.03] tracking-[-0.03em] text-ink max-w-[15ch]">
+                Ward rosters built for{" "}
+                <span className="text-brand">safe shift swaps.</span>
+              </h1>
 
-        <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          Monday-anchored 7-day shift matrix, 3-phase atomic swaps, and
-          flexible shift coverage oversight designed specifically for
-          ward supervisors and bedside clinicians.
-        </p>
+              <p className="lead text-ink-2 max-w-[42ch]">
+                Monday-anchored seven-day schedules, three-phase shift trades,
+                and daily in-charge coverage.
+              </p>
 
-        {/* Primary Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-          <Link to="/login">
-            <Button
-              size="lg"
-              className="gap-2 h-11 px-6 text-sm font-semibold shadow-sm"
-            >
-              Sign In to Your Ward
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-          <Link to="/register">
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-11 px-6 text-sm font-semibold"
-            >
-              Create New Ward / Join
-            </Button>
-          </Link>
-        </div>
-      </div>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  to="/login"
+                  className="coral-btn coral-btn-ink inline-flex items-center justify-center whitespace-nowrap no-underline"
+                >
+                  Sign in to your ward
+                </Link>
+                <Link
+                  to="/register"
+                  className="coral-btn coral-btn-card border border-brand/20 inline-flex items-center justify-center whitespace-nowrap no-underline"
+                >
+                  Create or join a ward
+                </Link>
+              </div>
+            </div>
 
-      {/* Realistic Interactive Shift Preview Mockup */}
-      <div className="rounded-2xl border border-border/80 bg-card/60 backdrop-blur-xs p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-border/40 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-emerald-500" />
-            <span className="text-xs font-bold text-foreground">
-              ICU Ward 4B – Live Schedule View
-            </span>
+            <div className="lg:col-span-7 min-w-0">
+              <WardWorkbenchHero />
+            </div>
           </div>
-          <Badge
-            variant="secondary"
-            className="text-[10px] uppercase font-mono"
-          >
-            PUBLISHED • Oct 14–20
-          </Badge>
         </div>
+      </section>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead>
-              <tr className="border-b border-border/40 text-muted-foreground font-semibold">
-                <th className="py-2 px-3">Nurse</th>
-                <th className="py-2 px-2 text-center">Mon 14</th>
-                <th className="py-2 px-2 text-center">Tue 15</th>
-                <th className="py-2 px-2 text-center">Wed 16</th>
-                <th className="py-2 px-2 text-center">Thu 17</th>
-                <th className="py-2 px-2 text-center">Fri 18</th>
-                <th className="py-2 px-2 text-center">Sat 19</th>
-                <th className="py-2 px-2 text-center">Sun 20</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/30">
-              <tr>
-                <td className="py-2.5 px-3 font-semibold text-foreground">
-                  Sarah Connor, RN
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-                    M (07–15)
+      {/* Pinned: Three-phase shift exchange */}
+      <section
+        id="workflow"
+        className="bg-paper border-b border-rule py-[var(--section-gap-s)]"
+      >
+        <div className="hm-container space-y-12">
+          <div className="max-w-2xl space-y-4">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-brand-soft text-brand text-xs font-semibold">
+              Shift Exchange Docket
+            </span>
+            <h2 className="text-[var(--text-section)] font-semibold tracking-[-0.03em] leading-[1.06] text-ink">
+              One docket from offer to sign-off
+            </h2>
+            <p className="lead text-ink-2">
+              Every trade keeps both sides visible until the ward supervisor
+              approves it.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div className="lg:col-span-7 lg:sticky lg:top-24">
+              <div className="coral-stock rounded-[var(--radius-card)] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-brand-surface/85 border-b border-rule px-6 sm:px-8 py-5">
+                  <div>
+                    <p className="text-base font-semibold text-print">
+                      Swap record · {swapPhases[activePhase].step} of 03
+                    </p>
+                    <p className="text-sm text-ink-muted">
+                      Example Ward 4B · 28-day published window
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      activePhase === 2
+                        ? "coral-stamp text-2xl"
+                        : "text-xs font-semibold text-brand bg-brand-soft border border-brand/25 px-3 py-1 rounded-full"
+                    }
+                  >
+                    {swapPhases[activePhase].status}
                   </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-                    M (07–15)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    E (15–23)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center text-muted-foreground font-mono">
-                  —
-                </td>
-                <td className="py-2 px-2 text-center text-muted-foreground font-mono">
-                  —
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-                    N (23–07)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-                    N (23–07)
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 px-3 font-semibold text-foreground">
-                  James Wilson, RN
-                </td>
-                <td className="py-2 px-2 text-center text-muted-foreground font-mono">
-                  —
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    E (15–23)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    E (15–23)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-                    M (07–15)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-                    M (07–15)
-                  </span>
-                </td>
-                <td className="py-2 px-2 text-center text-muted-foreground font-mono">
-                  —
-                </td>
-                <td className="py-2 px-2 text-center text-muted-foreground font-mono">
-                  —
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </div>
+
+                <div className="p-6 sm:p-8 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-brand">
+                        Offered shift
+                      </p>
+                      <p className="text-base font-semibold text-print">
+                        Evening (E)
+                      </p>
+                      <p className="text-sm text-ink-2 fig">
+                        Wed 16 Oct · 15:00 to 23:00
+                      </p>
+                    </div>
+                    <div className="space-y-1 sm:border-l sm:border-rule sm:pl-6">
+                      <p className="text-xs font-medium text-brand">
+                        Returned shift
+                      </p>
+                      <p className="text-base font-semibold text-print">
+                        Morning (M)
+                      </p>
+                      <p className="text-sm text-ink-2 fig">
+                        Thu 17 Oct · 07:00 to 15:00
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-rule pt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
+                    <span>{swapPhases[activePhase].title}</span>
+                    <span className="fig text-success font-medium">
+                      Turnaround check: clear
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 divide-y divide-rule border-y border-rule">
+              {swapPhases.map((phase, idx) => {
+                const selected = activePhase === idx;
+                return (
+                  <button
+                    key={phase.step}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setActivePhase(idx as 0 | 1 | 2)}
+                    className={
+                      selected
+                        ? "w-full text-left py-7 px-4 bg-brand-surface/85 border-l-2 border-l-brand transition-colors cursor-pointer flex items-start gap-5"
+                        : "w-full text-left py-7 px-4 transition-colors hover:bg-brand-surface/45 border-l-2 border-l-transparent cursor-pointer flex items-start gap-5"
+                    }
+                  >
+                    <span
+                      className={
+                        selected
+                          ? "text-lg font-semibold text-signal-deep fig shrink-0 pt-0.5"
+                          : "text-lg font-medium text-brand/70 fig shrink-0 pt-0.5"
+                      }
+                    >
+                      {phase.step}
+                    </span>
+                    <div className="space-y-2">
+                      <h3 className="text-[var(--text-title)] font-semibold text-ink leading-snug">
+                        {phase.title}
+                      </h3>
+                      <p className="text-base text-ink-2 leading-relaxed">
+                        {phase.detail}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Feature Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Card className="border border-border/70 shadow-2xs hover:border-primary/40 transition-colors">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600">
-                <Calendar className="h-4 w-4" />
-              </div>
-              <CardTitle className="text-sm font-semibold">
-                7-Day Weekly Matrix
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs pt-1">
-              Monday-anchored rosters with draft and published states, employee
-              shift assignments, and instant week navigation.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      {/* Rows: Scheduling guardrails */}
+      <section
+        id="capabilities"
+        className="bg-brand-surface/65 border-b border-rule py-[var(--section-gap)]"
+      >
+        <div className="hm-container space-y-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-baseline">
+            <h2 className="lg:col-span-6 text-[var(--text-section)] font-semibold tracking-[-0.03em] leading-[1.06] text-ink">
+              Safeguards built into every cell
+            </h2>
+            <p className="lg:col-span-6 lead text-ink-2">
+              Rest intervals, approved absences, and audit history stay enforced
+              at edit time before any draft is published.
+            </p>
+          </div>
 
-        <Card className="border border-border/70 shadow-2xs hover:border-primary/40 transition-colors">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600">
-                <Repeat className="h-4 w-4" />
+          <div className="divide-y divide-rule border-y border-rule bg-card/85 rounded-[var(--radius-card)] px-6 sm:px-8 shadow-[var(--shadow-card)]">
+            {[
+              {
+                num: "01",
+                title: "Rest-hour turnaround warnings",
+                body: "Checks back-to-back assignments across adjacent dates so short recovery gaps such as Night into Morning surface before supervisors publish.",
+              },
+              {
+                num: "02",
+                title: "Approved-leave cell locks",
+                body: "Annual, sick, and parental absences approved in the leave queue block matching roster cells automatically across the week.",
+              },
+              {
+                num: "03",
+                title: "Past and same-day immutability",
+                body: "Completed shifts remain read-only for clinical audit continuity while advance edits and swaps operate strictly on upcoming days.",
+              },
+              {
+                num: "04",
+                title: "Print-ready and CSV extracts",
+                body: "Exports any Monday-anchored ward schedule cleanly to tabular CSV or landscape print format without re-entering hours.",
+              },
+            ].map((item) => (
+              <div
+                key={item.num}
+                className="py-7 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-baseline"
+              >
+                <div className="lg:col-span-5 flex items-baseline gap-4">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-brand-soft text-brand border border-brand/20 fig">
+                    {item.num}
+                  </span>
+                  <h3 className="text-[var(--text-title)] font-semibold text-ink">
+                    {item.title}
+                  </h3>
+                </div>
+                <p className="lg:col-span-7 text-base text-ink-2 leading-relaxed">
+                  {item.body}
+                </p>
               </div>
-              <CardTitle className="text-sm font-semibold">
-                3-Phase Atomic Shift Swaps
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs pt-1">
-              Direct trades and open broadcast claims executed with
-              transactional Mongoose integrity upon supervisor approval.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+            ))}
+          </div>
+        </div>
+      </section>
 
-        <Card className="border border-border/70 shadow-2xs hover:border-primary/40 transition-colors">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600">
-                <ShieldAlert className="h-4 w-4" />
-              </div>
-              <CardTitle className="text-sm font-semibold">
-                In-Charge Staffing Oversight
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs pt-1">
-              Shift-by-shift daily staff assignment visibility across Morning,
-              Evening, Night, and custom ward shifts.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      {/* Schedule Table & Close */}
+      <section
+        id="coverage"
+        className="bg-paper py-[var(--section-gap-s)]"
+      >
+        <div className="hm-container space-y-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-baseline">
+            <h2 className="lg:col-span-6 text-[var(--text-section)] font-semibold tracking-[-0.03em] leading-[1.06] text-ink">
+              Three standard shifts, one shared ledger
+            </h2>
+            <p className="lg:col-span-6 lead text-ink-2">
+              Load standard Morning, Evening, and Night shifts or define custom
+              ward rotations.
+            </p>
+          </div>
 
-        <Card className="border border-border/70 shadow-2xs hover:border-primary/40 transition-colors">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600">
-                <Users className="h-4 w-4" />
-              </div>
-              <CardTitle className="text-sm font-semibold">
-                Multi-Tenant Ward Teams
-              </CardTitle>
+          <div className="coral-stock rounded-[var(--radius-card)] overflow-hidden overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[540px]">
+              <thead>
+                <tr className="border-b border-rule bg-brand-surface/85 text-xs font-semibold text-brand">
+                  <th className="py-3.5 px-6">Shift template</th>
+                  <th className="py-3.5 px-4">Code</th>
+                  <th className="py-3.5 px-4">Window</th>
+                  <th className="py-3.5 px-6">Safeguard check</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule text-sm text-print">
+                <tr>
+                  <td className="py-4 px-6 font-semibold">Morning</td>
+                  <td className="py-4 px-4 fig">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--shift-default-bg)] text-[var(--shift-default-fg)]">
+                      M
+                    </span>
+                  </td>
+                  <td className="py-4 px-4 fig">07:00 to 15:00</td>
+                  <td className="py-4 px-6 text-ink-2">
+                    Flags consecutive night-to-morning turnaround
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-4 px-6 font-semibold">Evening</td>
+                  <td className="py-4 px-4 fig">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--shift-alt-bg)] text-[var(--shift-alt-fg)]">
+                      E
+                    </span>
+                  </td>
+                  <td className="py-4 px-4 fig">15:00 to 23:00</td>
+                  <td className="py-4 px-6 text-ink-2">
+                    Verifies approved leave and rest intervals
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-4 px-6 font-semibold">Night</td>
+                  <td className="py-4 px-4 fig">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--shift-night-bg)] text-[var(--shift-night-fg)]">
+                      N
+                    </span>
+                  </td>
+                  <td className="py-4 px-4 fig">23:00 to 07:00</td>
+                  <td className="py-4 px-6 text-ink-2">
+                    Tracks in-charge headcount before publication
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-4 px-6 font-semibold">Custom ward shift</td>
+                  <td className="py-4 px-4 fig">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-brand-soft text-brand">
+                      Custom
+                    </span>
+                  </td>
+                  <td className="py-4 px-4 fig">Ward hours</td>
+                  <td className="py-4 px-6 text-ink-2">
+                    Supports variable-length clinical blocks
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="ward-banner rounded-[var(--radius-card)] p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-brand-banner-muted">
+                Ready for clinical handover
+              </p>
+              <p className="text-xl sm:text-2xl font-semibold text-brand-banner-ink tracking-tight max-w-xl">
+                Open your ward’s weekly schedule or start a new team in minutes.
+              </p>
             </div>
-            <CardDescription className="text-xs pt-1">
-              Unambiguous 6-character invite codes, supervisor member approvals,
-              and strict departmental boundary enforcement.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                to="/login"
+                className="coral-btn coral-btn-ink inline-flex items-center justify-center whitespace-nowrap no-underline"
+              >
+                Sign in to your ward
+              </Link>
+              <Link
+                to="/register"
+                className="coral-btn bg-white text-[#0C4350] hover:bg-[#E3F1F4] inline-flex items-center justify-center whitespace-nowrap no-underline shadow-sm"
+              >
+                Create or join a ward
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

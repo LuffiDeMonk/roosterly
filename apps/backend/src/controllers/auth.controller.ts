@@ -2,11 +2,22 @@ import type { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { User } from '../models/User.js';
-import { Organization } from '../models/Organization.js';
-import { Team } from '../models/Team.js';
 import { Membership } from '../models/Membership.js';
-import { Notification } from '../models/Notification.js';
-import { generateToken } from '../middleware/auth.js';
+import { generateToken, extractToken } from '../middleware/auth.js';
+import { formatUser } from '../utils/format-user.js';
+import { getRequestOrigin, isHttpsRequest } from '../utils/oauth-origin.js';
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  OAUTH_STATE_TTL_MS,
+  createSignedOAuthState,
+  verifySignedOAuthState,
+  sanitizeRedirectUrl,
+} from '../utils/oauth-state.js';
+import { applyPostRegistrationOnboarding } from '../services/auth/onboarding.service.js';
+import {
+  googleOauthService,
+  OAuthServiceError,
+} from '../services/oauth/index.js';
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').optional(),
@@ -38,46 +49,124 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, 'New password must be at least 6 characters'),
 });
 
+export const googleCallbackSchema = z.object({
+  code: z.string().min(1, 'Authorization code is required'),
+  state: z.string().optional(),
+});
+
 export const AUTH_COOKIE_NAME = 'roosterly_token';
 
-export const setAuthCookie = (res: Response, token: string): void => {
+export const setAuthCookie = (
+  res: Response,
+  token: string,
+  req?: Request
+): void => {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(req),
     sameSite: 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: '/',
   });
 };
 
-export const clearAuthCookie = (res: Response): void => {
+export const clearAuthCookie = (res: Response, req?: Request): void => {
   res.clearCookie(AUTH_COOKIE_NAME, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(req),
     sameSite: 'lax',
     path: '/',
   });
 };
 
-const formatUser = (user: any) => {
-  const fullName = user.name || '';
-  const parts = fullName.split(' ');
-  const firstName = parts[0] || '';
-  const lastName = parts.slice(1).join(' ') || '';
+const safeJsonForInlineScript = (value: unknown): string =>
+  JSON.stringify(value).replace(/</g, '\\u003c');
 
-  return {
-    _id: user._id,
-    name: fullName,
-    firstName,
-    lastName,
-    email: user.email,
-    roles: user.roles,
-    status: user.status,
-    avatar: user.avatar,
-    phone: user.phone,
-    preferences: user.preferences,
-  };
-};
+interface OAuthCallbackHtmlOptions {
+  ok: boolean;
+  isPopup: boolean;
+  targetUrl: string;
+  fallbackPath: string;
+  user?: unknown;
+  memberships?: unknown[];
+  error?: string;
+}
+
+/**
+ * Renders a lightweight self-closing HTML document that delivers OAuth completion
+ * via BroadcastChannel and origin-locked window.opener.postMessage without using localStorage.
+ */
+function renderOAuthCallbackHtml(options: OAuthCallbackHtmlOptions): string {
+  const {
+    ok,
+    isPopup,
+    targetUrl,
+    fallbackPath,
+    user = null,
+    memberships = [],
+    error = 'Authentication failed.',
+  } = options;
+
+  const fallbackRedirect = ok
+    ? `/login?oauth=google&redirect=${encodeURIComponent(targetUrl)}`
+    : `${fallbackPath}?error=${encodeURIComponent(error)}`;
+
+  const messagePayload = ok
+    ? {
+        type: 'GOOGLE_AUTH_SUCCESS',
+        user,
+        memberships,
+        targetUrl,
+      }
+    : {
+        type: 'GOOGLE_AUTH_ERROR',
+        error,
+      };
+
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>${ok ? 'Authentication Complete' : 'Authentication Error'}</title></head>
+<body style="background:#ffffff;margin:0;padding:0;">
+<script>
+  (function() {
+    try {
+      var payload = ${safeJsonForInlineScript(messagePayload)};
+      var fallbackRedirect = ${safeJsonForInlineScript(fallbackRedirect)};
+      var isPopup = ${safeJsonForInlineScript(isPopup)};
+
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          var bc = new BroadcastChannel('google_auth_channel');
+          bc.postMessage(payload);
+          bc.close();
+        }
+      } catch (e) {}
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(payload, window.location.origin);
+        }
+      } catch (e) {}
+
+      if (isPopup || (window.opener && !window.opener.closed)) {
+        try { window.close(); } catch (e) {}
+        setTimeout(function() {
+          try { window.close(); } catch (e) {}
+          setTimeout(function() {
+            window.location.replace(fallbackRedirect);
+          }, 500);
+        }, 50);
+      } else {
+        window.location.replace(fallbackRedirect);
+      }
+    } catch (e) {
+      try { window.close(); } catch (_) {}
+    }
+  })();
+</script>
+</body>
+</html>`;
+}
 
 export const register = async (
   req: Request,
@@ -85,12 +174,25 @@ export const register = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { name, firstName, lastName, email, password, teamCode, organizationName, orgName, role } = req.body;
+    const {
+      name,
+      firstName,
+      lastName,
+      email,
+      password,
+      teamCode,
+      organizationName,
+      orgName,
+      role,
+    } = req.body;
     const orgTargetName = organizationName || orgName;
 
     const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
-      res.status(409).json({ success: false, message: 'An account with this email already exists' });
+      res.status(409).json({
+        success: false,
+        message: 'An account with this email already exists',
+      });
       return;
     }
 
@@ -98,7 +200,8 @@ export const register = async (
     const passwordHash = await bcrypt.hash(password, salt);
 
     const userRole = role || 'STAFF';
-    const computedName = (name || `${firstName || ''} ${lastName || ''}`).trim() || 'Staff User';
+    const computedName =
+      (name || `${firstName || ''} ${lastName || ''}`).trim() || 'Staff User';
 
     const user = await User.create({
       name: computedName,
@@ -109,97 +212,20 @@ export const register = async (
       isEmailVerified: false,
     });
 
-    let assignedMembership = null;
-
-    // If joining existing team via 6-char code
-    if (teamCode) {
-      const cleanCode = teamCode.trim().toUpperCase();
-      const team = await Team.findOne({ code: cleanCode });
-      if (team) {
-        const existingMembersCount = await Membership.countDocuments({ teamId: team._id });
-        const isFirst = existingMembersCount === 0;
-        const requiresApproval = team.settings?.requireSupervisorApproval !== false;
-
-        assignedMembership = await Membership.create({
-          userId: user._id,
-          organizationId: team.organizationId,
-          teamId: team._id,
-          role: isFirst ? 'ADMIN' : (userRole === 'SUPERVISOR' ? 'SUPERVISOR' : 'MEMBER'),
-          roles: isFirst ? ['TEAM_ADMIN', 'SUPERVISOR'] : (userRole === 'SUPERVISOR' ? ['SUPERVISOR'] : ['STAFF']),
-          status: isFirst ? 'ACTIVE' : (requiresApproval ? 'PENDING' : 'ACTIVE'),
-        });
-
-        if (!isFirst && requiresApproval) {
-          try {
-            const supervisors = await Membership.find({
-              teamId: team._id,
-              status: 'ACTIVE',
-              $or: [
-                { role: { $in: ['ADMIN', 'SUPERVISOR'] } },
-                { roles: { $in: ['SUPERVISOR', 'TEAM_ADMIN', 'ORG_ADMIN'] } },
-              ],
-            });
-
-            for (const sup of supervisors) {
-              await Notification.create({
-                userId: sup.userId,
-                organizationId: team.organizationId,
-                type: 'INVITATION',
-                title: 'New Ward Join Request',
-                message: `${user.name} requested to join ${team.name} using code ${cleanCode}.`,
-                data: {
-                  teamId: team._id,
-                  membershipId: assignedMembership._id,
-                  applicantId: user._id,
-                  applicantName: user.name,
-                },
-              });
-            }
-          } catch (notifErr) {
-            console.error('Failed to notify supervisors of join request during registration:', notifErr);
-          }
-        }
-      }
-    } else if (orgTargetName) {
-      // Creator creating new organization + first clinical ward
-      const orgCode = orgTargetName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'ROOST';
-      const org = await Organization.create({
-        name: orgTargetName,
-        code: `${orgCode}-${Math.floor(1000 + Math.random() * 9000)}`,
-        timezone: 'UTC',
-        status: 'ACTIVE',
-        tier: 'FREE',
-      });
-
-      const team = await Team.create({
-        organizationId: org._id,
-        name: 'General Clinical Ward',
-        code: `WARD${Math.floor(10 + Math.random() * 89)}`,
-        tier: 'FREE',
-        status: 'ACTIVE',
-      });
-
-      assignedMembership = await Membership.create({
-        userId: user._id,
-        organizationId: org._id,
-        teamId: team._id,
-        role: 'ADMIN',
-        roles: ['ORG_ADMIN', 'TEAM_ADMIN', 'SUPERVISOR'],
-        status: 'ACTIVE',
-      });
-
-      user.roles = ['SUPERVISOR', 'ORG_ADMIN'];
-      await user.save();
-    }
+    const assignedMembership = await applyPostRegistrationOnboarding({
+      user,
+      teamCode,
+      organizationName: orgTargetName,
+      userRole,
+    });
 
     const token = generateToken(user);
-    setAuthCookie(res, token);
+    setAuthCookie(res, token, req);
     const memberships = assignedMembership ? [assignedMembership] : [];
 
     res.status(201).json({
       success: true,
       message: 'Account registered successfully',
-      token,
       user: formatUser(user),
       memberships,
     });
@@ -216,20 +242,29 @@ export const login = async (
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+    const user = await User.findOne({ email: email.toLowerCase() }).select(
+      '+passwordHash'
+    );
     if (!user || !user.passwordHash) {
-      res.status(401).json({ success: false, message: 'Invalid email or password' });
+      res
+        .status(401)
+        .json({ success: false, message: 'Invalid email or password' });
       return;
     }
 
     if (user.status !== 'ACTIVE') {
-      res.status(403).json({ success: false, message: 'Account is currently inactive or suspended' });
+      res.status(403).json({
+        success: false,
+        message: 'Account is currently inactive or suspended',
+      });
       return;
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      res.status(401).json({ success: false, message: 'Invalid email or password' });
+      res
+        .status(401)
+        .json({ success: false, message: 'Invalid email or password' });
       return;
     }
 
@@ -238,17 +273,260 @@ export const login = async (
       .populate('organizationId', 'name code timezone tier');
 
     const token = generateToken(user);
-    setAuthCookie(res, token);
+    setAuthCookie(res, token, req);
 
     res.json({
       success: true,
       message: 'Logged in successfully',
-      token,
       user: formatUser(user),
       memberships,
     });
   } catch (error) {
     next(error);
+  }
+};
+
+export const initiateGoogleOAuth = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const mode = req.query.mode === 'register' ? 'register' : 'login';
+    const isPopup = req.query.popup !== 'false';
+    const shouldRedirect = req.query.redirect === 'true';
+    const redirectUrl = sanitizeRedirectUrl(
+      typeof req.query.redirectUrl === 'string' ? req.query.redirectUrl : null,
+      '/roster'
+    );
+    const teamCode =
+      typeof req.query.teamCode === 'string' ? req.query.teamCode : undefined;
+    const organizationName =
+      typeof req.query.organizationName === 'string'
+        ? req.query.organizationName
+        : undefined;
+
+    const isConfigured = googleOauthService.isConfigured();
+
+    if (!isConfigured) {
+      const errorMsg =
+        'Google Sign-In is not configured on the server. Please contact your administrator.';
+      if (shouldRedirect) {
+        res
+          .status(200)
+          .type('html')
+          .send(
+            renderOAuthCallbackHtml({
+              ok: false,
+              isPopup,
+              targetUrl: redirectUrl,
+              fallbackPath: mode === 'register' ? '/register' : '/login',
+              error: errorMsg,
+            })
+          );
+        return;
+      }
+      res.status(503).json({
+        success: false,
+        isConfigured: false,
+        message: errorMsg,
+      });
+      return;
+    }
+
+    const origin = getRequestOrigin(req);
+    const { state, nonce } = createSignedOAuthState({
+      mode,
+      isPopup,
+      redirectUrl,
+      teamCode,
+      organizationName,
+    });
+
+    res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
+      httpOnly: true,
+      secure: isHttpsRequest(req),
+      sameSite: 'lax',
+      maxAge: OAUTH_STATE_TTL_MS,
+      path: '/',
+    });
+
+    const url = googleOauthService.getGoogleAuthUrl(state, origin);
+
+    if (shouldRedirect) {
+      res.redirect(url);
+      return;
+    }
+
+    res.json({
+      success: true,
+      url,
+      isConfigured: true,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const handleGoogleOAuthCallback = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const code = typeof req.query.code === 'string' ? req.query.code : undefined;
+  const oauthError =
+    typeof req.query.error === 'string' ? req.query.error : undefined;
+  const rawState =
+    typeof req.query.state === 'string' ? req.query.state : undefined;
+  const cookieNonce =
+    typeof req.cookies?.[OAUTH_STATE_COOKIE_NAME] === 'string'
+      ? req.cookies[OAUTH_STATE_COOKIE_NAME]
+      : undefined;
+
+  res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
+    httpOnly: true,
+    secure: isHttpsRequest(req),
+    sameSite: 'lax',
+    path: '/',
+  });
+
+  const verifiedState = verifySignedOAuthState(rawState, cookieNonce);
+  const isPopup = verifiedState?.isPopup ?? req.query.popup !== 'false';
+  const targetUrl = verifiedState?.redirectUrl || '/roster';
+  const fallbackPath =
+    verifiedState?.mode === 'register' ? '/register' : '/login';
+
+  if (oauthError) {
+    const errorMsg =
+      oauthError === 'access_denied'
+        ? 'Google sign-in was cancelled.'
+        : `Google sign-in error: ${oauthError}`;
+    res
+      .status(200)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml({
+          ok: false,
+          isPopup,
+          targetUrl,
+          fallbackPath,
+          error: errorMsg,
+        })
+      );
+    return;
+  }
+
+  if (!verifiedState) {
+    res
+      .status(200)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml({
+          ok: false,
+          isPopup,
+          targetUrl: '/roster',
+          fallbackPath: '/login',
+          error:
+            'Google sign-in session expired or failed security validation. Please try again.',
+        })
+      );
+    return;
+  }
+
+  if (!code) {
+    res
+      .status(200)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml({
+          ok: false,
+          isPopup,
+          targetUrl,
+          fallbackPath,
+          error: 'No authorization code was returned by Google.',
+        })
+      );
+    return;
+  }
+
+  try {
+    const origin = getRequestOrigin(req);
+    const profile = await googleOauthService.exchangeCodeForGoogleUser(
+      code,
+      origin
+    );
+    const result = await googleOauthService.provisionOrLinkGoogleUser(profile, {
+      teamCode: verifiedState.teamCode,
+      organizationName: verifiedState.organizationName,
+    });
+
+    setAuthCookie(res, result.token, req);
+
+    res
+      .status(200)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml({
+          ok: true,
+          isPopup,
+          targetUrl,
+          fallbackPath,
+          user: result.user,
+          memberships: result.memberships,
+        })
+      );
+  } catch (err: any) {
+    console.error('[GOOGLE OAUTH CALLBACK ERROR]', err);
+    const errorMsg =
+      err?.message || 'Failed to complete Google authentication.';
+    res
+      .status(200)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml({
+          ok: false,
+          isPopup,
+          targetUrl,
+          fallbackPath,
+          error: errorMsg,
+        })
+      );
+  }
+};
+
+export const exchangeGoogleCode = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { code } = req.body;
+    const origin = getRequestOrigin(req);
+    const profile = await googleOauthService.exchangeCodeForGoogleUser(
+      code,
+      origin
+    );
+    const result = await googleOauthService.provisionOrLinkGoogleUser(profile);
+
+    setAuthCookie(res, result.token, req);
+
+    res.json({
+      success: true,
+      message: result.isNewUser
+        ? 'Google account registered and logged in successfully'
+        : 'Logged in with Google successfully',
+      user: result.user,
+      memberships: result.memberships,
+      isNewUser: result.isNewUser,
+    });
+  } catch (err) {
+    if (err instanceof OAuthServiceError) {
+      res.status(err.status).json({
+        success: false,
+        message: err.message,
+      });
+      return;
+    }
+    next(err);
   }
 };
 
@@ -272,6 +550,12 @@ export const getMe = async (
     const memberships = await Membership.find({ userId: user._id })
       .populate('teamId', 'name code tier status department settings')
       .populate('organizationId', 'name code timezone tier');
+
+    // Refresh httpOnly cookie silently when authenticated via cookie/header
+    const currentToken = extractToken(req);
+    if (currentToken) {
+      setAuthCookie(res, currentToken, req);
+    }
 
     res.json({
       success: true,
@@ -332,14 +616,25 @@ export const changePassword = async (
 
     const { currentPassword, newPassword } = req.body;
     const user = await User.findById(req.user._id).select('+passwordHash');
-    if (!user || !user.passwordHash) {
+    if (!user) {
       res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+
+    if (!user.passwordHash) {
+      res.status(400).json({
+        success: false,
+        message:
+          'This account uses Google Sign-In and does not have a local password set.',
+      });
       return;
     }
 
     const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
     if (!isMatch) {
-      res.status(400).json({ success: false, message: 'Current password is incorrect' });
+      res
+        .status(400)
+        .json({ success: false, message: 'Current password is incorrect' });
       return;
     }
 
@@ -357,11 +652,11 @@ export const changePassword = async (
 };
 
 export const logout = async (
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): Promise<void> => {
-  clearAuthCookie(res);
+  clearAuthCookie(res, req);
   res.json({
     success: true,
     message: 'Logged out successfully',

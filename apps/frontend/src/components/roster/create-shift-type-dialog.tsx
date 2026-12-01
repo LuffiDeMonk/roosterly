@@ -19,6 +19,7 @@ import {
   createShiftTypeFormSchema,
   type CreateShiftTypeFormValues,
 } from '@/schemas/shift-type';
+import { formatTimeRange12Hr } from '@/lib/roster-utils';
 import { Moon, Sparkles } from 'lucide-react';
 
 interface CreateShiftTypeDialogProps {
@@ -131,6 +132,7 @@ export const CreateShiftTypeDialog: React.FC<CreateShiftTypeDialogProps> = ({
           <Button
             type="submit"
             form="create-shift-type-form"
+            variant="accent"
             loading={createMutation.isPending}
             className="gap-1.5"
           >
@@ -147,15 +149,15 @@ export const CreateShiftTypeDialog: React.FC<CreateShiftTypeDialogProps> = ({
           className="space-y-4 py-1"
         >
           {/* Live Preview Pill */}
-          <div className="p-3 rounded-xl border border-border/70 bg-muted/30 flex items-center justify-between">
+          <div className="p-3 rounded-[var(--radius-input)] border border-brand/20 bg-brand-surface flex items-center justify-between">
             <span className="text-xs text-muted-foreground font-medium">Badge Preview:</span>
             <div
-              className="px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all"
+              className="px-2.5 py-1 rounded-[var(--radius-input)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
               style={{ backgroundColor: selectedBg, color: selectedText }}
             >
-              <span className="font-mono font-bold tracking-wider">{previewCode}</span>
+              <span className="font-mono font-semibold fig">{previewCode}</span>
               <span>{previewName}</span>
-              <span className="text-[10px] opacity-80">({previewStart}–{previewEnd})</span>
+              <span className="text-xs opacity-80 fig">({formatTimeRange12Hr(previewStart, previewEnd)})</span>
             </div>
           </div>
 
@@ -188,7 +190,7 @@ export const CreateShiftTypeDialog: React.FC<CreateShiftTypeDialogProps> = ({
                       <Input
                         placeholder="e.g. M, D, N"
                         maxLength={5}
-                        className="font-mono uppercase text-center font-bold"
+                        className="font-mono text-center font-semibold fig"
                         {...field}
                         onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                       />
@@ -293,19 +295,19 @@ export const CreateShiftTypeDialog: React.FC<CreateShiftTypeDialogProps> = ({
             control={form.control}
             name="isOvernight"
             render={({ field }) => (
-              <div className="flex items-center justify-between p-3 rounded-xl border border-border/70 bg-card">
+              <div className="flex items-center justify-between p-3 rounded-[var(--radius-input)] border border-rule bg-paper-2">
                 <div className="flex items-center gap-2.5">
-                  <Moon className="h-4 w-4 text-indigo-500" />
+                  <Moon className="h-4 w-4 text-info" />
                   <div>
                     <Label className="cursor-pointer">Overnight Shift</Label>
-                    <p className="text-[11px] text-muted-foreground">Shift crosses past midnight into the following calendar day</p>
+                    <p className="text-[11px] text-ink-muted">Shift crosses past midnight into the following calendar day</p>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={field.value}
                   onChange={(e) => field.onChange(e.target.checked)}
-                  className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
+                  className="h-4 w-4 rounded border-rule-2 accent-board focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 cursor-pointer"
                 />
               </div>
             )}
@@ -325,10 +327,10 @@ export const CreateShiftTypeDialog: React.FC<CreateShiftTypeDialogProps> = ({
                       form.setValue('colorBg', p.bg);
                       form.setValue('colorText', p.text);
                     }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-input)] text-xs font-medium border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'border-primary ring-2 ring-primary/30 shadow-xs'
-                        : 'border-border/60 hover:border-border'
+                        ? 'border-brand ring-1 ring-brand'
+                        : 'border-border hover:border-brand/45'
                     }`}
                     style={{ backgroundColor: p.bg, color: p.text }}
                   >

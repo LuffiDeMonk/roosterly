@@ -2,28 +2,25 @@ import { redirect } from '@tanstack/react-router';
 import { getDefaultStore } from 'jotai';
 import {
   userAtom,
-  tokenAtom,
   isPlatformAdminAtom,
   getInitialUser,
-  getInitialToken,
 } from '@/store/auth-atoms';
 import {
   currentTeamAtom,
   isSupervisorAtom,
-  getInitialCurrentTeam,
 } from '@/store/team-atoms';
+import type { Team } from '@/types';
 
 export interface ClientAuthState {
   isAuthenticated: boolean;
   isSupervisor: boolean;
   user: ReturnType<typeof getInitialUser>;
-  token: string | null;
-  currentTeam: ReturnType<typeof getInitialCurrentTeam>;
+  currentTeam: Team | null;
 }
 
 /**
  * Returns the current client-side authentication state synchronously.
- * Reads directly from Jotai atoms and localStorage fallback.
+ * Reads logged-in user details from Jotai atoms / localStorage; session tokens remain in httpOnly cookies.
  */
 export function getClientAuthState(): ClientAuthState {
   if (typeof window === 'undefined') {
@@ -31,7 +28,6 @@ export function getClientAuthState(): ClientAuthState {
       isAuthenticated: false,
       isSupervisor: false,
       user: null,
-      token: null,
       currentTeam: null,
     };
   }
@@ -39,25 +35,21 @@ export function getClientAuthState(): ClientAuthState {
   try {
     const store = getDefaultStore();
     const user = store.get(userAtom) || getInitialUser();
-    const token = store.get(tokenAtom) || getInitialToken();
     const isSupervisor = store.get(isSupervisorAtom) || store.get(isPlatformAdminAtom);
-    const currentTeam = store.get(currentTeamAtom) || getInitialCurrentTeam();
+    const currentTeam = store.get(currentTeamAtom);
 
     return {
-      isAuthenticated: Boolean(user && token),
+      isAuthenticated: Boolean(user),
       isSupervisor: Boolean(isSupervisor),
       user,
-      token,
       currentTeam,
     };
   } catch {
     const user = getInitialUser();
-    const token = getInitialToken();
     return {
-      isAuthenticated: Boolean(user && token),
+      isAuthenticated: Boolean(user),
       isSupervisor: false,
       user,
-      token,
       currentTeam: null,
     };
   }
@@ -67,7 +59,8 @@ export function getClientAuthState(): ClientAuthState {
  * Route guard that requires the client to be authenticated before the route loads.
  * If unauthenticated, throws a router redirect to /login.
  */
-export function requireAuth(_locationHref?: string) {
+export function requireAuth(locationHref?: string) {
+  void locationHref;
   if (typeof window === 'undefined') return;
 
   const { isAuthenticated } = getClientAuthState();
@@ -83,7 +76,8 @@ export function requireAuth(_locationHref?: string) {
  * If unauthenticated, redirects to /login.
  * If authenticated but lacking supervisor role, redirects to /roster.
  */
-export function requireSupervisor(_locationHref?: string) {
+export function requireSupervisor(locationHref?: string) {
+  void locationHref;
   if (typeof window === 'undefined') return;
 
   const { isAuthenticated, isSupervisor } = getClientAuthState();

@@ -55,7 +55,11 @@ export const NotificationBell: React.FC = () => {
     ) {
       navigate({ to: '/roster' });
     } else if (notification.type.startsWith('SWAP_')) {
-      navigate({ to: '/swaps' });
+      const swapId =
+        typeof notification.data?.swapId === 'string'
+          ? notification.data.swapId
+          : undefined;
+      navigate({ to: '/swaps', search: swapId ? { swapId } : {} });
     } else if (notification.type.startsWith('LEAVE_')) {
       navigate({ to: '/leaves' });
     } else if (notification.type === 'INVITATION') {
@@ -73,21 +77,21 @@ export const NotificationBell: React.FC = () => {
       case 'ROSTER_PUBLISHED':
       case 'ROSTER_UPDATED':
       case 'ASSIGNMENT_CREATED':
-        return <Calendar className="h-4 w-4 text-sky-500 shrink-0" />;
+        return <Calendar className="h-4 w-4 text-info shrink-0" />;
       case 'SWAP_REQUESTED':
       case 'SWAP_ACCEPTED':
       case 'SWAP_APPROVED':
       case 'SWAP_REJECTED':
-        return <Repeat className="h-4 w-4 text-purple-500 shrink-0" />;
+        return <Repeat className="h-4 w-4 text-paid shrink-0" />;
       case 'LEAVE_REQUESTED':
       case 'LEAVE_APPROVED':
       case 'LEAVE_REJECTED':
       case 'LEAVE_DECISION':
-        return <CalendarDays className="h-4 w-4 text-amber-500 shrink-0" />;
+        return <CalendarDays className="h-4 w-4 text-warning shrink-0" />;
       case 'INVITATION':
-        return <Users className="h-4 w-4 text-blue-500 shrink-0" />;
+        return <Users className="h-4 w-4 text-ink-2 shrink-0" />;
       case 'UPCOMING_SHIFT':
-        return <Clock className="h-4 w-4 text-emerald-500 shrink-0" />;
+        return <Clock className="h-4 w-4 text-success shrink-0" />;
       default:
         return <Info className="h-4 w-4 text-muted-foreground shrink-0" />;
     }
@@ -123,7 +127,7 @@ export const NotificationBell: React.FC = () => {
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-xs animate-in zoom-in-75">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-signal px-1 text-xs font-semibold text-signal-ink fig">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -133,14 +137,14 @@ export const NotificationBell: React.FC = () => {
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-80 sm:w-96 p-0 shadow-xl border border-border/70 rounded-2xl bg-card"
+        className="w-80 sm:w-96 p-0 shadow-[var(--shadow-popover)] border-0 rounded-[var(--radius-card)] bg-popover"
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-3.5 border-b border-border/50">
+        <div className="flex items-center justify-between p-3.5 border-b border-border bg-brand-surface/70">
           <div className="flex items-center gap-2">
             <h4 className="text-xs font-semibold text-foreground">Notifications</h4>
             {unreadCount > 0 && (
-              <Badge variant="secondary" className="text-[10px] h-4.5 px-1.5 font-bold">
+              <Badge variant="accent" className="text-xs h-5 px-1.5 font-semibold fig">
                 {unreadCount} new
               </Badge>
             )}
@@ -151,7 +155,7 @@ export const NotificationBell: React.FC = () => {
               size="sm"
               onClick={() => markAllReadMutation.mutate()}
               disabled={markAllReadMutation.isPending}
-              className="h-6 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+              className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
             >
               <CheckCheck className="h-3 w-3" />
               Mark all read
@@ -160,61 +164,67 @@ export const NotificationBell: React.FC = () => {
         </div>
 
         {/* Notification List */}
-        <div className="max-h-80 overflow-y-auto divide-y divide-border/30">
+        <div className="max-h-80 overflow-y-auto divide-y divide-border">
           {isLoading ? (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              Loading notifications...
+              Loading notifications…
             </div>
           ) : notifications.length === 0 ? (
             <div className="py-10 text-center space-y-1">
-              <Bell className="h-8 w-8 text-muted-foreground/30 mx-auto mb-1" />
+              <Bell className="h-8 w-8 text-muted-foreground/40 mx-auto mb-1" />
               <p className="text-xs font-medium text-foreground">No notifications</p>
-              <p className="text-[11px] text-muted-foreground">
-                You're all caught up with shifts and requests.
+              <p className="text-xs text-muted-foreground">
+                You’re all caught up with shifts and requests.
               </p>
             </div>
           ) : (
             notifications.map((item) => (
-              <button
+              <div
                 key={item._id}
-                onClick={() => handleNotificationClick(item)}
                 className={cn(
-                  'w-full text-left p-3 flex items-start gap-3 transition-colors hover:bg-muted/40 cursor-pointer',
-                  !item.isRead && 'bg-primary/5 dark:bg-primary/10'
+                  'w-full flex items-start gap-3 p-3 transition-colors hover:bg-brand-surface/60',
+                  !item.isRead && 'bg-brand-surface/75 border-l-2 border-l-signal'
                 )}
               >
-                <div className="mt-0.5 p-1.5 rounded-lg bg-background border border-border/50 shadow-2xs shrink-0">
-                  {getNotificationIcon(item.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <p
-                      className={cn(
-                        'text-xs truncate font-medium text-foreground',
-                        !item.isRead && 'font-semibold'
-                      )}
-                    >
-                      {item.title}
-                    </p>
-                    <span className="text-[10px] text-muted-foreground shrink-0 font-normal">
-                      {formatRelativeTime(item.createdAt)}
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationClick(item)}
+                  className="flex-1 min-w-0 text-left flex items-start gap-3 cursor-pointer"
+                >
+                  <div className="mt-0.5 p-1.5 rounded-[var(--radius-input)] bg-card border border-border shrink-0">
+                    {getNotificationIcon(item.type)}
                   </div>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                    {item.message}
-                  </p>
-                </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        className={cn(
+                          'text-xs truncate font-medium text-foreground',
+                          !item.isRead && 'font-semibold'
+                        )}
+                      >
+                        {item.title}
+                      </p>
+                      <span className="text-xs text-muted-foreground shrink-0 font-normal fig">
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                      {item.message}
+                    </p>
+                  </div>
+                </button>
                 {!item.isRead && (
                   <button
                     type="button"
                     title="Mark as read"
+                    aria-label="Mark notification as read"
                     onClick={(e) => handleMarkAsReadOnly(e, item._id)}
-                    className="p-1 rounded-full text-primary hover:bg-primary/10 transition-colors shrink-0 mt-0.5"
+                    className="p-1 rounded-full text-signal hover:bg-signal-soft transition-colors shrink-0 mt-0.5 cursor-pointer"
                   >
-                    <span className="block h-2 w-2 rounded-full bg-primary" />
+                    <span className="block h-2 w-2 rounded-full bg-signal" />
                   </button>
                 )}
-              </button>
+              </div>
             ))
           )}
         </div>

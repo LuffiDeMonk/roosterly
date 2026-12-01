@@ -1,16 +1,31 @@
-import React, { createContext, useContext, useEffect, useCallback, useMemo, type ReactNode } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
+import React, {
+  useContext,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
+import { createSingletonContext } from './create-singleton-context';
+import { useAtom, useAtomValue, useSetAtom, getDefaultStore } from 'jotai';
 import api from '@/api/axios';
 import { getApiErrorMessage, toSafeErrorMessage } from '@/lib/utils';
 import { useAuth } from './auth-context';
-import type { Team, MembershipRole } from '@/types';
+import type { Team, Membership, MembershipRole } from '@/types';
+import { isAuthenticatedAtom, membershipsAtom } from '@/store/auth-atoms';
 import {
   teamsAtom,
   currentTeamAtom,
   activeTeamIdAtom,
   teamLoadingAtom,
-  ACTIVE_TEAM_STORAGE_KEY,
+  teamInitializedAtom,
+  ACTIVE_TEAM_COOKIE_KEY,
 } from '@/store/team-atoms';
+import {
+  getBrowserCookie,
+  setBrowserCookie,
+  removeBrowserCookie,
+} from '@/store/storage-utils';
 
 interface TeamContextType {
   teams: Team[];
@@ -25,44 +40,62 @@ interface TeamContextType {
   refreshTeams: () => Promise<void>;
 }
 
-const TeamContext = createContext<TeamContextType | undefined>(undefined);
+const TeamContext = createSingletonContext<TeamContextType>('roosterly.TeamContext');
 
 export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, memberships, isAuthenticated } = useAuth();
   const [teams, setTeams] = useAtom(teamsAtom);
   const [currentTeam, setCurrentTeam] = useAtom(currentTeamAtom);
+  const activeTeamId = useAtomValue(activeTeamIdAtom);
   const [isLoading, setIsLoading] = useAtom(teamLoadingAtom);
   const setActiveTeamId = useSetAtom(activeTeamIdAtom);
+  const setTeamInitialized = useSetAtom(teamInitializedAtom);
+  const setMemberships = useSetAtom(membershipsAtom);
+  const fetchSeqRef = useRef(0);
 
   const refreshTeams = useCallback(async () => {
+    const fetchSeq = ++fetchSeqRef.current;
+
     if (!isAuthenticated) {
       setTeams([]);
       setCurrentTeam(null);
       setActiveTeamId(null);
+      setTeamInitialized(false);
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     try {
       const res = await api.get('/api/teams');
+      const store = getDefaultStore();
+      if (fetchSeqRef.current !== fetchSeq || !store.get(isAuthenticatedAtom)) {
+        return;
+      }
+
       const fetchedTeams: Team[] =
         (Array.isArray(res.data?.teams) && res.data.teams) ||
         (Array.isArray(res.data?.memberships) &&
-          res.data.memberships
-            .map((m: any) => m.teamId)
-            .filter((t: any) => t && typeof t === 'object' && t._id)) ||
+          (res.data.memberships as Membership[])
+            .map((m) => (typeof m.teamId === 'object' ? (m.teamId as unknown as Team) : null))
+            .filter((t): t is Team => Boolean(t && t._id))) ||
         [];
+
+      if (Array.isArray(res.data?.memberships)) {
+        const nextMemberships = res.data.memberships as Membership[];
+        setMemberships((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextMemberships) ? prev : nextMemberships
+        );
+      }
 
       setTeams(fetchedTeams);
 
       if (fetchedTeams.length > 0) {
-        const storedId = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_TEAM_STORAGE_KEY) : null;
+        const storedId = getBrowserCookie(ACTIVE_TEAM_COOKIE_KEY);
         const match = fetchedTeams.find((t) => t._id === storedId) || fetchedTeams[0];
         setCurrentTeam(match);
         setActiveTeamId(match._id);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, match._id);
-        }
+        setBrowserCookie(ACTIVE_TEAM_COOKIE_KEY, match._id);
       } else {
         setCurrentTeam(null);
         setActiveTeamId(null);
@@ -70,9 +103,22 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } catch (err) {
       console.error('Failed to load teams:', err);
     } finally {
-      setIsLoading(false);
+      if (fetchSeqRef.current === fetchSeq) {
+        setIsLoading(false);
+        if (getDefaultStore().get(isAuthenticatedAtom)) {
+          setTeamInitialized(true);
+        }
+      }
     }
-  }, [isAuthenticated, setTeams, setCurrentTeam, setActiveTeamId, setIsLoading]);
+  }, [
+    isAuthenticated,
+    setTeams,
+    setCurrentTeam,
+    setActiveTeamId,
+    setIsLoading,
+    setTeamInitialized,
+    setMemberships,
+  ]);
 
   useEffect(() => {
     refreshTeams();
@@ -83,21 +129,17 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (found) {
       setCurrentTeam(found);
       setActiveTeamId(found._id);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, found._id);
-      }
+      setBrowserCookie(ACTIVE_TEAM_COOKIE_KEY, found._id);
     }
   };
 
   const handleSetCurrentTeam = (team: Team | null) => {
     setCurrentTeam(team);
     setActiveTeamId(team?._id || null);
-    if (typeof window !== 'undefined') {
-      if (team) {
-        localStorage.setItem(ACTIVE_TEAM_STORAGE_KEY, team._id);
-      } else {
-        localStorage.removeItem(ACTIVE_TEAM_STORAGE_KEY);
-      }
+    if (team) {
+      setBrowserCookie(ACTIVE_TEAM_COOKIE_KEY, team._id);
+    } else {
+      removeBrowserCookie(ACTIVE_TEAM_COOKIE_KEY);
     }
   };
 
@@ -133,7 +175,7 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   // Helper to extract team ID whether populated object or string ID
-  const getMembershipTeamId = (m: any): string | undefined => {
+  const getMembershipTeamId = (m: Membership): string | undefined => {
     if (!m || !m.teamId) return undefined;
     if (typeof m.teamId === 'object' && m.teamId._id) {
       return m.teamId._id.toString();
@@ -141,13 +183,16 @@ export const TeamProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return m.teamId.toString();
   };
 
-  // Determine current role in active team
+  // Determine current role immediately from active team, persisted cookie team ID, or first membership
   const activeMembership = useMemo(() => {
-    return memberships.find((m) => {
-      const tId = getMembershipTeamId(m);
-      return Boolean(tId && currentTeam?._id && tId === currentTeam._id.toString());
-    });
-  }, [memberships, currentTeam]);
+    if (!memberships.length) return undefined;
+    const targetTeamId = currentTeam?._id?.toString() || activeTeamId;
+    if (targetTeamId) {
+      const matched = memberships.find((m) => getMembershipTeamId(m) === targetTeamId);
+      if (matched) return matched;
+    }
+    return memberships[0];
+  }, [memberships, currentTeam, activeTeamId]);
 
   const currentRole: MembershipRole | null = activeMembership?.role || null;
 

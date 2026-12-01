@@ -1,10 +1,8 @@
+import './utils/load-env.js';
 import express, { type Request, type Response, type NextFunction } from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import apiRouter from './routes/index.js';
-
-dotenv.config();
 
 const app = express();
 

@@ -98,13 +98,13 @@ export interface TooltipProps {
 export function Tooltip({
   title,
   placement = "top",
-  trigger = "hover",
+  trigger = ["hover", "focus"],
   open: controlledOpen,
   defaultOpen = false,
   onOpenChange,
   color,
   arrow = true,
-  mouseEnterDelay = 0.1,
+  mouseEnterDelay = 0.85,
   mouseLeaveDelay = 0.1,
   overlayClassName,
   className,
@@ -251,9 +251,9 @@ export function Tooltip({
               ...style,
             }}
             className={cn(
-              "z-50 max-w-xs rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-md dark:bg-zinc-800 dark:text-zinc-100",
-              "animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-              "data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1",
+              "z-[600] max-w-xs rounded-[var(--radius-input)] bg-board px-3 py-1.5 text-xs font-medium text-board-type shadow-[var(--shadow-card)]",
+              "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95 motion-reduce:animate-none",
+              "motion-safe:data-[side=bottom]:slide-in-from-top-1 motion-safe:data-[side=top]:slide-in-from-bottom-1 motion-safe:data-[side=left]:slide-in-from-right-1 motion-safe:data-[side=right]:slide-in-from-left-1",
               overlayClassName,
               className
             )}
@@ -261,7 +261,7 @@ export function Tooltip({
             {renderedTitle}
             {arrow && (
               <TooltipPrimitive.Arrow
-                className="fill-zinc-900 dark:fill-zinc-800"
+                className="fill-board"
                 style={resolvedBgColor ? { fill: resolvedBgColor } : undefined}
                 width={8}
                 height={4}
