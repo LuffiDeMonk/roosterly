@@ -67,9 +67,10 @@ if (fs.existsSync(serverConfigPath)) {
 }
 console.log(`[roosterly-build] Using runtime ${runtime} for api.func`);
 
-// Bundle api/index.ts into api.func/index.mjs
+// Bundle scripts/vercel-api-entry.ts into api.func/index.mjs
+// Keeping the entry outside top-level api/ prevents Vercel from scanning a conflicting /api/index function
 esbuild.buildSync({
-  entryPoints: ['api/index.ts'],
+  entryPoints: ['scripts/vercel-api-entry.ts'],
   bundle: true,
   platform: 'node',
   target: 'node20',
@@ -103,20 +104,19 @@ if (fs.existsSync(configPath)) {
       (!r.src || !r.src.includes('/api'))
   );
 
-  // Preserve the /api subpath in __api_path because Build Output API v3 rewrites req.url to dest
+  // Rewrite /api/* before the filesystem phase so Vercel resolves the rewritten /api target to api.func
   const apiRoute = {
-    src: '^/api(?:/(?<__api_path>.*))?$',
+    src: '^/api/(?<__api_path>.+)$',
     dest: '/api?__api_path=$__api_path',
   };
 
-  // Find index of frontend fallback route or append before it
-  const fallbackIndex = config.routes.findIndex(
-    (r) => r.dest === '/__server' || r.src === '/(.*)'
+  const filesystemIndex = config.routes.findIndex(
+    (r) => r.handle === 'filesystem'
   );
-  if (fallbackIndex >= 0) {
-    config.routes.splice(fallbackIndex, 0, apiRoute);
+  if (filesystemIndex >= 0) {
+    config.routes.splice(filesystemIndex, 0, apiRoute);
   } else {
-    config.routes.push(apiRoute);
+    config.routes.unshift(apiRoute);
   }
 
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2));

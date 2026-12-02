@@ -11,8 +11,9 @@ roosterly/
 ├── .gitignore               # Single unified root .gitignore
 ├── package.json             # Root monorepo workspace configuration
 ├── vercel.json              # Unified Vercel deployment configuration
-├── api/
-│   └── index.ts             # Vercel Serverless Function entry point for backend
+├── scripts/
+│   ├── build-vercel.mjs         # Unified Vercel Build Output API v3 packager
+│   └── vercel-api-entry.ts      # Vercel Serverless Function entry point for backend
 ├── apps/
 │   ├── backend/             # Express.js + Mongoose + TypeScript
 │   │   ├── src/
@@ -35,7 +36,7 @@ roosterly/
 
 - **Backend (`apps/backend`):** Node.js, Express 5, TypeScript, MongoDB, Mongoose, CORS, Dotenv.
 - **Frontend (`apps/frontend`):** React 19, TanStack Start (SSR), TanStack Router, Nitro, Tailwind CSS v4, shadcn/ui, Vite.
-- **Serverless API (`api/index.ts`):** Vercel Serverless Function executing the backend Express app.
+- **Serverless API (`scripts/vercel-api-entry.ts`):** Vercel Serverless Function executing the backend Express app.
 
 ---
 
@@ -67,7 +68,7 @@ npm run dev
 
 ## ☁️ Deploying to Vercel (All-at-Once)
 
-This monorepo is pre-configured with [`vercel.json`](file:///D:/projects/roosterly/vercel.json) and [`api/index.ts`](file:///D:/projects/roosterly/api/index.ts) so that linking your GitHub repository to Vercel deploys the entire stack at once in a **single Vercel project**:
+This monorepo is pre-configured with [`vercel.json`](file:///D:/projects/roosterly/vercel.json) and [`scripts/build-vercel.mjs`](file:///D:/projects/roosterly/scripts/build-vercel.mjs) so that linking your GitHub repository to Vercel deploys the entire stack at once in a **single Vercel project**:
 
 1. Push your repository to GitHub.
 2. In the [Vercel Dashboard](https://vercel.com/new), select **Import Project** and choose this repository.
@@ -78,5 +79,5 @@ This monorepo is pre-configured with [`vercel.json`](file:///D:/projects/rooster
 
 ### How Vercel Routes Traffic:
 - **`https://your-domain.vercel.app/`** — Serves the TanStack Start frontend app.
-- **`https://your-domain.vercel.app/api/*`** — Routed directly to the backend Express serverless function via `api/index.ts`.
+- **`https://your-domain.vercel.app/api/*`** — Routed directly to the backend Express serverless function (`api.func`) via `scripts/vercel-api-entry.ts`.
 - **No CORS issues in production:** Since frontend and backend share the same origin on Vercel, requests to `/api` work without cross-origin friction.
