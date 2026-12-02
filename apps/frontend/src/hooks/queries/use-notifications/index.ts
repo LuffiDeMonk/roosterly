@@ -1,26 +1,33 @@
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { toast } from '@/components/shared';
-import { getApiErrorMessage } from '@/lib/utils';
-import { notificationKeys } from './query-factory';
-import { notificationQueries } from './query-service';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { toast } from "@/components/shared";
+import { getApiErrorMessage } from "@/lib/utils";
+import { notificationKeys } from "./query-factory";
+import { notificationQueries } from "./query-service";
 import type {
   NotificationMutationContext,
   NotificationsResponse,
   UnreadCountResponse,
-} from './types';
+} from "./types";
 
-export * from './query-factory';
-export * from './query-service';
-export type * from './types';
+export * from "./query-factory";
+export * from "./query-service";
+export type * from "./types";
 
 async function snapshotNotificationsCache(
-  queryClient: QueryClient
+  queryClient: QueryClient,
 ): Promise<NotificationMutationContext> {
   await queryClient.cancelQueries({ queryKey: notificationKeys.all });
   return {
-    previousNotifications: queryClient.getQueryData<NotificationsResponse>(notificationKeys.list()),
+    previousNotifications: queryClient.getQueryData<NotificationsResponse>(
+      notificationKeys.list(),
+    ),
     previousUnreadCount: queryClient.getQueryData<UnreadCountResponse>(
-      notificationKeys.unreadCount()
+      notificationKeys.unreadCount(),
     ),
   };
 }
@@ -29,19 +36,27 @@ function rollbackNotificationsCache(
   queryClient: QueryClient,
   context: NotificationMutationContext | undefined,
   err: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
 ) {
   if (context?.previousNotifications) {
-    queryClient.setQueryData(notificationKeys.list(), context.previousNotifications);
+    queryClient.setQueryData(
+      notificationKeys.list(),
+      context.previousNotifications,
+    );
   }
   if (context?.previousUnreadCount) {
-    queryClient.setQueryData(notificationKeys.unreadCount(), context.previousUnreadCount);
+    queryClient.setQueryData(
+      notificationKeys.unreadCount(),
+      context.previousUnreadCount,
+    );
   }
   toast.error(getApiErrorMessage(err, fallbackMessage));
 }
 
 export function useNotificationsQuery(enabled = true) {
-  return useQuery(notificationQueries.fetchNotificationsListQueryOptions(enabled));
+  return useQuery(
+    notificationQueries.fetchNotificationsListQueryOptions(enabled),
+  );
 }
 
 export function useUnreadNotificationsCountQuery(enabled = true) {
@@ -56,23 +71,31 @@ export function useMarkNotificationReadMutation() {
     onMutate: async (id: string): Promise<NotificationMutationContext> => {
       const context = await snapshotNotificationsCache(queryClient);
 
-      queryClient.setQueryData<NotificationsResponse>(notificationKeys.list(), (old) => {
-        if (!old) return old;
-        const target = old.notifications.find((n) => n._id === id);
-        const wasUnread = target && !target.isRead;
-        return {
-          ...old,
-          unreadCount: wasUnread ? Math.max(0, old.unreadCount - 1) : old.unreadCount,
-          notifications: old.notifications.map((n) =>
-            n._id === id ? { ...n, isRead: true } : n
-          ),
-        };
-      });
+      queryClient.setQueryData<NotificationsResponse>(
+        notificationKeys.list(),
+        (old) => {
+          if (!old) return old;
+          const target = old.notifications.find((n) => n._id === id);
+          const wasUnread = target && !target.isRead;
+          return {
+            ...old,
+            unreadCount: wasUnread
+              ? Math.max(0, old.unreadCount - 1)
+              : old.unreadCount,
+            notifications: old.notifications.map((n) =>
+              n._id === id ? { ...n, isRead: true } : n,
+            ),
+          };
+        },
+      );
 
-      queryClient.setQueryData<UnreadCountResponse>(notificationKeys.unreadCount(), (old) => {
-        if (!old) return old;
-        return { ...old, unreadCount: Math.max(0, old.unreadCount - 1) };
-      });
+      queryClient.setQueryData<UnreadCountResponse>(
+        notificationKeys.unreadCount(),
+        (old) => {
+          if (!old) return old;
+          return { ...old, unreadCount: Math.max(0, old.unreadCount - 1) };
+        },
+      );
 
       return context;
     },
@@ -81,7 +104,7 @@ export function useMarkNotificationReadMutation() {
         queryClient,
         context,
         err,
-        'Failed to mark notification as read'
+        "Failed to mark notification as read",
       );
     },
     onSettled: () => {
@@ -98,33 +121,38 @@ export function useMarkAllNotificationsReadMutation() {
     onMutate: async (): Promise<NotificationMutationContext> => {
       const context = await snapshotNotificationsCache(queryClient);
 
-      queryClient.setQueryData<NotificationsResponse>(notificationKeys.list(), (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          unreadCount: 0,
-          notifications: old.notifications.map((n) => ({ ...n, isRead: true })),
-        };
-      });
+      queryClient.setQueryData<NotificationsResponse>(
+        notificationKeys.list(),
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            unreadCount: 0,
+            notifications: old.notifications.map((n) => ({
+              ...n,
+              isRead: true,
+            })),
+          };
+        },
+      );
 
-      queryClient.setQueryData<UnreadCountResponse>(notificationKeys.unreadCount(), (old) => {
-        if (!old) return old;
-        return { ...old, unreadCount: 0 };
-      });
+      queryClient.setQueryData<UnreadCountResponse>(
+        notificationKeys.unreadCount(),
+        (old) => {
+          if (!old) return old;
+          return { ...old, unreadCount: 0 };
+        },
+      );
 
       return context;
     },
-    onSuccess: (data) => {
-      if (data?.success) {
-        toast.success('All notifications marked as read');
-      }
-    },
+
     onError: (err, _variables, context) => {
       rollbackNotificationsCache(
         queryClient,
         context,
         err,
-        'Failed to mark notifications as read'
+        "Failed to mark notifications as read",
       );
     },
     onSettled: () => {
@@ -141,32 +169,47 @@ export function useDeleteNotificationMutation() {
     onMutate: async (id: string): Promise<NotificationMutationContext> => {
       const context = await snapshotNotificationsCache(queryClient);
 
-      queryClient.setQueryData<NotificationsResponse>(notificationKeys.list(), (old) => {
-        if (!old) return old;
-        const target = old.notifications.find((n) => n._id === id);
-        const wasUnread = target && !target.isRead;
-        return {
-          ...old,
-          unreadCount: wasUnread ? Math.max(0, old.unreadCount - 1) : old.unreadCount,
-          notifications: old.notifications.filter((n) => n._id !== id),
-        };
-      });
+      queryClient.setQueryData<NotificationsResponse>(
+        notificationKeys.list(),
+        (old) => {
+          if (!old) return old;
+          const target = old.notifications.find((n) => n._id === id);
+          const wasUnread = target && !target.isRead;
+          return {
+            ...old,
+            unreadCount: wasUnread
+              ? Math.max(0, old.unreadCount - 1)
+              : old.unreadCount,
+            notifications: old.notifications.filter((n) => n._id !== id),
+          };
+        },
+      );
 
-      queryClient.setQueryData<UnreadCountResponse>(notificationKeys.unreadCount(), (old) => {
-        if (!old) return old;
-        const wasUnread = context.previousNotifications?.notifications.find(
-          (n) => n._id === id && !n.isRead
-        );
-        return {
-          ...old,
-          unreadCount: wasUnread ? Math.max(0, old.unreadCount - 1) : old.unreadCount,
-        };
-      });
+      queryClient.setQueryData<UnreadCountResponse>(
+        notificationKeys.unreadCount(),
+        (old) => {
+          if (!old) return old;
+          const wasUnread = context.previousNotifications?.notifications.find(
+            (n) => n._id === id && !n.isRead,
+          );
+          return {
+            ...old,
+            unreadCount: wasUnread
+              ? Math.max(0, old.unreadCount - 1)
+              : old.unreadCount,
+          };
+        },
+      );
 
       return context;
     },
     onError: (err, _id, context) => {
-      rollbackNotificationsCache(queryClient, context, err, 'Failed to delete notification');
+      rollbackNotificationsCache(
+        queryClient,
+        context,
+        err,
+        "Failed to delete notification",
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: notificationKeys.all });

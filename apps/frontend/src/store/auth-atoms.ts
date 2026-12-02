@@ -1,10 +1,12 @@
 import { atom } from 'jotai';
 import { atomWithStorage, RESET } from 'jotai/utils';
 import type { User, Membership, UserRole } from '@/types';
-import { createJsonStorage } from './storage-utils';
+import { createJsonStorage, getBrowserCookie } from './storage-utils';
 
 export const USER_STORAGE_KEY = 'roosterly_user';
 export const MEMBERSHIPS_STORAGE_KEY = 'roosterly_memberships';
+export const AUTH_HINT_COOKIE_KEY = 'roosterly_has_session';
+export const AUTH_HINT_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * Extracts only non-sensitive logged-in user details for Jotai/localStorage caching.
@@ -23,6 +25,7 @@ export const extractStoredUserDetails = (user: User): User => ({
   department: user.department,
   jobTitle: user.jobTitle,
   isEmailVerified: user.isEmailVerified,
+  preferences: user.preferences,
 });
 
 const isValidStoredUser = (value: unknown): value is User | null => {
@@ -55,6 +58,16 @@ export const getInitialMemberships = (): Membership[] => {
   return membershipsStorage.getItem(MEMBERSHIPS_STORAGE_KEY, []);
 };
 
+/**
+ * Returns true when cached user state or the non-httpOnly session hint cookie is present.
+ */
+export const hasClientSessionHint = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    getInitialUser() || getBrowserCookie(AUTH_HINT_COOKIE_KEY) === '1'
+  );
+};
+
 // --- Core Client Authentication Atoms ---
 
 /**
@@ -83,13 +96,20 @@ export const membershipsAtom = atomWithStorage<Membership[]>(
  * If user is already available in client state, does not block UI.
  */
 export const authLoadingAtom = atom<boolean>(
-  typeof window !== 'undefined' ? !getInitialUser() : true
+  typeof window !== 'undefined'
+    ? !getInitialUser() && getBrowserCookie(AUTH_HINT_COOKIE_KEY) === '1'
+    : false
 );
 
 /**
  * Flag indicating whether the initial auth restoration cycle has completed.
  */
 export const authInitializedAtom = atom<boolean>(false);
+
+export const markAuthInitializedAtom = atom(null, (_get, set) => {
+  set(authLoadingAtom, false);
+  set(authInitializedAtom, true);
+});
 
 // --- Derived Read-Only Atoms for Granular UI Reactivity ---
 

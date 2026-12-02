@@ -129,7 +129,10 @@ function HomeComponent() {
     return (
       <div className="hm-container py-8 space-y-8">
         {/* Welcome Banner (30% Deep Aegean Clinical Anchor) */}
-        <div className="ward-banner rounded-[var(--radius-card)] p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div
+          data-tour="dashboard-banner"
+          className="ward-banner rounded-[var(--radius-card)] p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+        >
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-brand-banner-ink">
@@ -185,7 +188,7 @@ function HomeComponent() {
         </div>
 
         {/* 4 Stat Overview Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div data-tour="dashboard-stats" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Next Shift */}
           <Card className="border border-border hover:border-brand/40 transition-colors">
             <CardHeader className="pb-2">
@@ -372,7 +375,7 @@ function HomeComponent() {
         {/* Quick Action Hub & Upcoming Shifts */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Your Shifts this Week */}
-          <div className="lg:col-span-2 space-y-3">
+          <div data-tour="dashboard-shifts" className="lg:col-span-2 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-brand" />
@@ -477,7 +480,7 @@ function HomeComponent() {
           </div>
 
           {/* Right: Quick Action Hub */}
-          <div className="space-y-3">
+          <div data-tour="dashboard-actions" className="space-y-3">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-brand" />
               Quick Actions

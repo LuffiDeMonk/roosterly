@@ -31,29 +31,45 @@ export function AuthSplitLayout({
   maxWidthClassName = "max-w-[420px]",
 }: AuthSplitLayoutProps) {
   return (
-    <div className="flex min-h-dvh w-full bg-card text-foreground antialiased">
+    <div className="relative flex min-h-dvh w-full bg-brand-banner lg:bg-card text-foreground antialiased">
+      {/* Small-screen background image behind the form */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 lg:hidden pointer-events-none overflow-hidden"
+      >
+        <img
+          src="/auth-visual.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center select-none"
+        />
+        <div className="absolute inset-0 bg-ink/20 dark:bg-black/45" />
+      </div>
+
       {/* Left Form Section */}
-      <div className="flex w-full flex-col lg:w-1/2">
+      <div className="relative z-10 flex w-full flex-col lg:w-1/2">
         {/* Top Bar Branding + Theme Switch */}
         <div className="flex items-center justify-between px-6 pt-5 sm:px-10 sm:pt-7">
           <Link
             to="/"
             aria-label="Roosterly home"
-            className="inline-flex items-center gap-2.5 text-foreground hover:opacity-85 transition-opacity"
+            className="inline-flex items-center gap-2.5 text-brand-banner-ink lg:text-foreground hover:opacity-85 transition-opacity"
           >
-            <RoosterlyMark className="h-6 w-6 text-brand" />
+            <RoosterlyMark className="h-6 w-6 text-brand-banner-ink lg:text-brand" />
             <span className="text-base font-semibold tracking-tight">
               Roosterly
             </span>
           </Link>
-          <ThemeToggle />
+          <ThemeToggle
+            className="text-brand-banner-ink hover:bg-white/12 hover:text-brand-banner-ink lg:text-ink-2 lg:hover:bg-brand-soft/60 lg:hover:text-brand"
+            iconClassName="text-brand-banner-ink lg:text-brand"
+          />
         </div>
 
         {/* Centered Form Column */}
-        <div className="flex flex-1 items-center justify-center px-6 py-5 sm:px-10 sm:py-6">
+        <div className="flex flex-1 items-center justify-center px-4 py-5 sm:px-8 sm:py-6 lg:px-10">
           <div
             className={cn(
-              "w-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300",
+              "w-full rounded-[1.5rem] bg-card/92 backdrop-blur-md border border-rule/80 p-6 sm:p-7 shadow-[var(--shadow-modal)] lg:rounded-none lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:p-0 lg:shadow-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300",
               maxWidthClassName,
             )}
           >

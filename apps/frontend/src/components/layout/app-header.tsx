@@ -1,33 +1,28 @@
 import React, { useState, useEffect } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { UserNav } from "./user-nav";
 import { NotificationBell } from "./notification-bell";
 import { ThemeToggle } from "./theme-toggle";
 import { RoosterlyMark } from "./roosterly-mark";
 import { useAuth } from "@/context/auth-context";
 import { useTeam } from "@/context/team-context";
-import { useSwapsQuery } from "@/hooks/queries/use-swaps";
-import { filterSwapOffersAndNotices } from "@/lib/swap-utils";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/shared";
 import { cn } from "@/lib/utils";
 
 export const AppHeader: React.FC = () => {
-  const { user, isAuthenticated } = useAuth();
-  const { currentTeam, isSupervisor } = useTeam();
-  const { data: teamSwaps = [] } = useSwapsQuery(
-    isAuthenticated ? currentTeam?._id : undefined,
-  );
-  const offersCount = isAuthenticated
-    ? filterSwapOffersAndNotices(teamSwaps, user?._id).length
-    : 0;
+  const { isAuthenticated } = useAuth();
+  const { isSupervisor } = useTeam();
+  const router = useRouter();
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [currentPath]);
+    return router.subscribe("onResolved", () => {
+      setIsMobileMenuOpen(false);
+    });
+  }, [router]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -51,13 +46,13 @@ export const AppHeader: React.FC = () => {
   }, [isMobileMenuOpen]);
 
   const navItems = [
-    { label: "Weekly Roster", href: "/roster", badgeCount: 0 },
-    { label: "Shift Swaps", href: "/swaps", badgeCount: offersCount },
-    { label: "Leave & Availability", href: "/leaves", badgeCount: 0 },
+    { label: "Weekly Roster", href: "/roster" },
+    { label: "Shift Swaps", href: "/swaps" },
+    { label: "Leave & Availability", href: "/leaves" },
     ...(isSupervisor
-      ? [{ label: "In-Charge Oversight", href: "/incharge", badgeCount: 0 }]
+      ? [{ label: "In-Charge Oversight", href: "/incharge" }]
       : []),
-    { label: "Ward Staff", href: "/team", badgeCount: 0 },
+    { label: "Ward Staff", href: "/team" },
   ];
 
   const isPublicLanding = !isAuthenticated && currentPath === "/";
@@ -143,6 +138,7 @@ export const AppHeader: React.FC = () => {
         </div>
 
         <nav
+          data-tour="main-nav"
           className="hidden md:flex items-center gap-1 lg:gap-1.5"
           aria-label="Main Navigation"
         >
@@ -162,11 +158,6 @@ export const AppHeader: React.FC = () => {
                 )}
               >
                 <span>{item.label}</span>
-                {item.badgeCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-signal px-1.5 text-[11px] font-semibold text-signal-ink fig">
-                    {item.badgeCount}
-                  </span>
-                )}
               </Link>
             );
           })}
@@ -174,8 +165,12 @@ export const AppHeader: React.FC = () => {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeToggle />
-          <NotificationBell />
-          <UserNav />
+          <div data-tour="notifications-trigger">
+            <NotificationBell />
+          </div>
+          <div data-tour="user-nav-trigger">
+            <UserNav />
+          </div>
 
           <Button
             variant="ghost"
@@ -220,14 +215,7 @@ export const AppHeader: React.FC = () => {
                         : "border-transparent text-muted-foreground hover:text-brand hover:bg-brand-surface",
                     )}
                   >
-                    <span className="flex items-center gap-2">
-                      <span>{item.label}</span>
-                      {item.badgeCount > 0 && (
-                        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-signal px-1.5 text-[11px] font-semibold text-signal-ink fig">
-                          {item.badgeCount}
-                        </span>
-                      )}
-                    </span>
+                    <span>{item.label}</span>
                   </Link>
                 );
               })}

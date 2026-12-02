@@ -11,14 +11,20 @@ import {
   userAtom,
   membershipsAtom,
   authLoadingAtom,
+  hasClientSessionHint,
+  markAuthInitializedAtom,
   setAuthSessionAtom,
   updateUserAtom,
+  AUTH_HINT_COOKIE_KEY,
+  AUTH_HINT_MAX_AGE_SECONDS,
 } from '@/store/auth-atoms';
 import {
   ACTIVE_TEAM_COOKIE_KEY,
   clearFullSessionAtom,
 } from '@/store/team-atoms';
-import { removeBrowserCookie } from '@/store/storage-utils';
+import { removeBrowserCookie, setBrowserCookie } from '@/store/storage-utils';
+
+const PROTECTED_ROUTE_PREFIXES = ['/roster', '/swaps', '/leaves', '/incharge', '/team'];
 
 const LEGACY_LOCAL_STORAGE_KEYS = [
   'roosterly_token',
@@ -63,6 +69,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const setAuthSession = useSetAtom(setAuthSessionAtom);
   const clearFullSession = useSetAtom(clearFullSessionAtom);
   const updateUser = useSetAtom(updateUserAtom);
+  const markAuthInitialized = useSetAtom(markAuthInitializedAtom);
   const navigate = useNavigate();
   const initializedRef = useRef(false);
   const authEpochRef = useRef(0);
@@ -84,6 +91,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     queryClient.clear();
     if (typeof window !== 'undefined') {
       purgeLegacyLocalStorageKeys();
+      removeBrowserCookie(AUTH_HINT_COOKIE_KEY);
       removeBrowserCookie(ACTIVE_TEAM_COOKIE_KEY);
     }
   }, [clearFullSession, purgeLegacyLocalStorageKeys]);
@@ -92,6 +100,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     (nextUser: User, nextMemberships: Membership[] = []) => {
       authEpochRef.current += 1;
       purgeLegacyLocalStorageKeys();
+      if (typeof window !== 'undefined') {
+        setBrowserCookie(AUTH_HINT_COOKIE_KEY, '1', AUTH_HINT_MAX_AGE_SECONDS);
+      }
       setAuthSession({
         user: nextUser,
         memberships: nextMemberships,
@@ -140,15 +151,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     initializedRef.current = true;
 
     const initializeAuth = async () => {
-      if (typeof window !== 'undefined') {
-        purgeLegacyLocalStorageKeys();
-        await refreshUser();
+      if (typeof window === 'undefined') {
+        markAuthInitialized();
+        return;
       }
+
+      purgeLegacyLocalStorageKeys();
+
+      const pathname = window.location.pathname;
+      const isGoogleOAuthReturn =
+        (pathname.startsWith('/login') || pathname.startsWith('/register')) &&
+        new URLSearchParams(window.location.search).get('oauth') === 'google';
+      const isProtectedRoute = PROTECTED_ROUTE_PREFIXES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+      );
+
+      // Avoid unauthenticated /api/auth/me 401 round trips on public routes unless a session hint exists.
+      if (!isGoogleOAuthReturn && (hasClientSessionHint() || isProtectedRoute)) {
+        await refreshUser();
+      } else {
+        markAuthInitialized();
+      }
+
       setIsLoading(false);
     };
 
     void initializeAuth();
-  }, [purgeLegacyLocalStorageKeys, refreshUser, setIsLoading]);
+  }, [markAuthInitialized, purgeLegacyLocalStorageKeys, refreshUser, setIsLoading]);
 
   const login = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
     setIsLoading(true);

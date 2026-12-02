@@ -1,4 +1,8 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import {
+  SLIDING_INDICATOR_BASE_CLASS,
+  useSlidingIndicator,
+} from "@/hooks/use-sliding-indicator";
 import { cn } from "@/lib/utils";
 
 type WorkbenchView = "roster" | "swap" | "incharge";
@@ -107,6 +111,12 @@ export const CoralPressedFilter: React.FC = () => (
 
 export const WardWorkbenchHero: React.FC = () => {
   const [view, setView] = useState<WorkbenchView>("roster");
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useSlidingIndicator({
+    containerRef: tabListRef,
+    activeSelector: '[role="tab"][aria-selected="true"]',
+    activeKey: view,
+  });
 
   return (
     <div
@@ -124,10 +134,21 @@ export const WardWorkbenchHero: React.FC = () => {
         </span>
 
         <div
+          ref={tabListRef}
           role="tablist"
           aria-label="Sample product views"
-          className="coral-groove inline-flex items-center p-1 rounded-[var(--radius-card)] gap-1"
+          data-indicator-ready="false"
+          className="group/tabs coral-groove relative inline-flex items-center p-1 rounded-[var(--radius-card)] gap-1"
         >
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className={cn(
+              SLIDING_INDICATOR_BASE_CLASS,
+              "rounded-[var(--radius-input)] border-brand/20"
+            )}
+          />
           {(
             [
               ["roster", "Roster matrix"],
@@ -144,10 +165,10 @@ export const WardWorkbenchHero: React.FC = () => {
                 aria-selected={active}
                 onClick={() => setView(id)}
                 className={cn(
-                  "px-3 py-1.5 min-h-9 rounded-[var(--radius-input)] text-sm font-medium transition-[background-color,color,box-shadow] whitespace-nowrap cursor-pointer",
+                  "relative z-[1] px-3 py-1.5 min-h-9 rounded-[var(--radius-input)] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer border border-transparent",
                   active
-                    ? "bg-card text-brand font-semibold shadow-[var(--shadow-card)] border border-brand/20"
-                    : "text-ink-muted hover:text-brand border border-transparent",
+                    ? "text-brand font-semibold group-data-[indicator-ready=false]/tabs:bg-card group-data-[indicator-ready=false]/tabs:shadow-[var(--shadow-card)] group-data-[indicator-ready=false]/tabs:border-brand/20 forced-colors:border-[Highlight]"
+                    : "text-ink-muted hover:text-brand",
                 )}
               >
                 {label}

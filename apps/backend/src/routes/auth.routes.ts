@@ -5,6 +5,7 @@ import {
   logout,
   getMe,
   updateProfile,
+  updateOnboarding,
   changePassword,
   initiateGoogleOAuth,
   handleGoogleOAuthCallback,
@@ -12,6 +13,7 @@ import {
   registerSchema,
   loginSchema,
   updateProfileSchema,
+  updateOnboardingSchema,
   changePasswordSchema,
   googleCallbackSchema,
 } from '../controllers/auth.controller.js';
@@ -28,6 +30,7 @@ router.get('/google/callback', handleGoogleOAuthCallback);
 router.post('/google/callback', validateBody(googleCallbackSchema), exchangeGoogleCode);
 router.get('/me', requireAuth, getMe);
 router.patch('/profile', requireAuth, validateBody(updateProfileSchema), updateProfile);
+router.patch('/onboarding', requireAuth, validateBody(updateOnboardingSchema), updateOnboarding);
 router.post('/change-password', requireAuth, validateBody(changePasswordSchema), changePassword);
 
 export default router;

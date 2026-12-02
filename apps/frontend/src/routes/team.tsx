@@ -135,7 +135,7 @@ export function TeamPage() {
   return (
     <div className="hm-container py-6 space-y-6">
       {/* Top Banner with Ward Code (30% Deep Aegean Clinical Anchor) */}
-      <Card variant="banner" className="p-0 gap-0">
+      <Card variant="banner" className="p-0 gap-0" data-tour="team-invite-banner">
         <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">

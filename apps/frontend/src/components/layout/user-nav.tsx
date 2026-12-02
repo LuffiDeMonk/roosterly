@@ -233,62 +233,6 @@ export const UserNav: React.FC = () => {
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuLabel className="px-2 pt-1.5 pb-0.5 text-xs font-semibold text-muted-foreground">
-              Workspaces
-            </DropdownMenuLabel>
-
-            <div className="space-y-0.5 my-1">
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/team"
-                  className="flex items-center gap-2.5 text-xs cursor-pointer py-2 px-2.5 rounded-[var(--radius-input)] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <Users className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                  <span className="flex-1 font-medium">
-                    Ward Staff Directory
-                  </span>
-                </Link>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/swaps"
-                  className="flex items-center gap-2.5 text-xs cursor-pointer py-2 px-2.5 rounded-[var(--radius-input)] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <Repeat className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                  <span className="flex-1 font-medium">My Shift Swaps</span>
-                </Link>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/leaves"
-                  className="flex items-center gap-2.5 text-xs cursor-pointer py-2 px-2.5 rounded-[var(--radius-input)] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                  <span className="flex-1 font-medium">
-                    Leave & Availability
-                  </span>
-                </Link>
-              </DropdownMenuItem>
-
-              {isSupervisor && (
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/incharge"
-                    className="flex items-center gap-2.5 text-xs cursor-pointer py-2 px-2.5 rounded-[var(--radius-input)] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
-                    <span className="flex-1 font-medium">
-                      In-Charge Oversight
-                    </span>
-                  </Link>
-                </DropdownMenuItem>
-              )}
-            </div>
-
-            <DropdownMenuSeparator />
-
             <DropdownMenuItem
               onClick={logout}
               danger

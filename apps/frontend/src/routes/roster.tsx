@@ -359,7 +359,7 @@ export function RosterPage() {
         </div>
 
         {/* Date Navigator & Actions */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div data-tour="roster-controls" className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center border border-border rounded-xl bg-card shadow-xs">
             <Tooltip title="Previous Week">
               <Button variant="ghost" size="icon-sm" onClick={prevWeek}>
@@ -511,7 +511,10 @@ export function RosterPage() {
       )}
 
       {/* Roster Matrix Table */}
-      <Card className="overflow-hidden border border-rule p-0 gap-0 print:overflow-visible print:border-black/25 print:shadow-none print:rounded-lg print:p-0 print:gap-0 print:bg-white print:text-black">
+      <Card
+        data-tour="roster-matrix"
+        className="overflow-hidden border border-rule p-0 gap-0 print:overflow-visible print:border-black/25 print:shadow-none print:rounded-lg print:p-0 print:gap-0 print:bg-white print:text-black"
+      >
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full text-left text-xs border-collapse print:table-fixed print:text-[10px]">
             <thead>
@@ -862,7 +865,10 @@ export function RosterPage() {
       </Card>
 
       {/* Shift Types Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground rounded-[var(--radius-card)] border border-brand/15 bg-brand-surface/70 print:hidden">
+      <div
+        data-tour="roster-legend"
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground rounded-[var(--radius-card)] border border-brand/15 bg-brand-surface/70 print:hidden"
+      >
         <div className="flex items-center gap-2 flex-wrap">
           <Clock className="h-3.5 w-3.5 text-brand" />
           <span className="font-semibold text-foreground">Shift Templates:</span>

@@ -42,7 +42,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       <AppHeader />
 
       {hasNoTeams && (
-        <div className="hm-container pt-6 print:hidden">
+        <div className="hm-container pt-6 print:hidden" data-tour="no-ward-banner">
           <Card className="border border-brand/25 bg-brand-surface">
             <CardContent className="py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">

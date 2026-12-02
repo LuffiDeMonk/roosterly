@@ -271,7 +271,7 @@ export function SwapsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link to="/swaps/propose">
+          <Link to="/swaps/propose" data-tour="swaps-propose-btn">
             <Button size="sm" variant="accent" className="h-9 text-xs gap-1.5">
               <Plus className="h-3.5 w-3.5" />
               <span>Propose Swap</span>
@@ -293,6 +293,7 @@ export function SwapsPage() {
         </div>
       </div>
 
+      <div data-tour="swaps-tabs">
       <Tabs
         activeKey={activeTab}
         onChange={(v) => setActiveTab(v as 'offers' | 'my' | 'review')}
@@ -631,6 +632,7 @@ export function SwapsPage() {
             : []),
         ]}
       />
+      </div>
 
       <ClaimSwapDialog
         swap={claimTargetSwap}

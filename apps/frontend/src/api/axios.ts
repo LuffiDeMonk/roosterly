@@ -1,6 +1,10 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { getDefaultStore } from 'jotai';
-import { USER_STORAGE_KEY, MEMBERSHIPS_STORAGE_KEY } from '@/store/auth-atoms';
+import {
+  AUTH_HINT_COOKIE_KEY,
+  MEMBERSHIPS_STORAGE_KEY,
+  USER_STORAGE_KEY,
+} from '@/store/auth-atoms';
 import {
   activeTeamIdAtom,
   ACTIVE_TEAM_COOKIE_KEY,
@@ -73,6 +77,7 @@ api.interceptors.response.use(
         store.set(clearFullSessionAtom);
         localStorage.removeItem(USER_STORAGE_KEY);
         localStorage.removeItem(MEMBERSHIPS_STORAGE_KEY);
+        removeBrowserCookie(AUTH_HINT_COOKIE_KEY);
         removeBrowserCookie(ACTIVE_TEAM_COOKIE_KEY);
         queryClient.clear();
       }

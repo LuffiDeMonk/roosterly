@@ -246,6 +246,7 @@ export function LeavesPage() {
           <Button
             size="sm"
             variant="accent"
+            data-tour="leaves-request-btn"
             onClick={() => setIsCreateOpen(true)}
             className="gap-1.5 text-xs h-9"
           >
@@ -272,6 +273,7 @@ export function LeavesPage() {
       </div>
 
       {/* Tabs */}
+      <div data-tour="leaves-tabs">
       <Tabs
         activeKey={activeTab}
         onChange={(val) => setActiveTab(val as any)}
@@ -520,6 +522,7 @@ export function LeavesPage() {
           },
         ]}
       />
+      </div>
 
       {/* Request Leave Modal */}
       <Modal

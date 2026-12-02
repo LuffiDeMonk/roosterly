@@ -54,28 +54,52 @@ export const googleCallbackSchema = z.object({
   state: z.string().optional(),
 });
 
+export const updateOnboardingSchema = z.object({
+  triggered: z.boolean().optional(),
+  completed: z.boolean().optional(),
+  dismissed: z.boolean().optional(),
+  completedSteps: z.array(z.string().trim().min(1).max(64)).max(50).optional(),
+  reset: z.boolean().optional(),
+});
+
 export const AUTH_COOKIE_NAME = 'roosterly_token';
+export const AUTH_HINT_COOKIE_NAME = 'roosterly_has_session';
+const AUTH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+const getBaseCookieOptions = (req?: Request) => ({
+  secure: isHttpsRequest(req),
+  sameSite: 'lax' as const,
+  path: '/',
+});
 
 export const setAuthCookie = (
   res: Response,
   token: string,
   req?: Request
 ): void => {
+  const baseOptions = getBaseCookieOptions(req);
   res.cookie(AUTH_COOKIE_NAME, token, {
+    ...baseOptions,
     httpOnly: true,
-    secure: isHttpsRequest(req),
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    path: '/',
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
+  });
+  // Non-sensitive session flag so public routes know whether to call /api/auth/me.
+  res.cookie(AUTH_HINT_COOKIE_NAME, '1', {
+    ...baseOptions,
+    httpOnly: false,
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
   });
 };
 
 export const clearAuthCookie = (res: Response, req?: Request): void => {
+  const baseOptions = getBaseCookieOptions(req);
   res.clearCookie(AUTH_COOKIE_NAME, {
+    ...baseOptions,
     httpOnly: true,
-    secure: isHttpsRequest(req),
-    sameSite: 'lax',
-    path: '/',
+  });
+  res.clearCookie(AUTH_HINT_COOKIE_NAME, {
+    ...baseOptions,
+    httpOnly: false,
   });
 };
 
@@ -210,6 +234,16 @@ export const register = async (
       roles: [userRole],
       status: 'ACTIVE',
       isEmailVerified: false,
+      preferences: {
+        theme: 'system',
+        notifications: { email: true, inApp: true, push: true },
+        onboarding: {
+          triggered: false,
+          completed: false,
+          dismissed: false,
+          completedSteps: [],
+        },
+      },
     });
 
     const assignedMembership = await applyPostRegistrationOnboarding({
@@ -543,6 +577,7 @@ export const getMe = async (
 
     const user = await User.findById(req.user._id);
     if (!user) {
+      clearAuthCookie(res, req);
       res.status(404).json({ success: false, message: 'User not found' });
       return;
     }
@@ -645,6 +680,79 @@ export const changePassword = async (
     res.json({
       success: true,
       message: 'Password changed successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateOnboarding = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Not authenticated' });
+      return;
+    }
+
+    const { triggered, completed, dismissed, completedSteps, reset } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+
+    const currentOnboarding = user.preferences?.onboarding || {
+      triggered: undefined,
+      completed: false,
+      dismissed: false,
+      completedSteps: [],
+    };
+
+    const nextOnboarding = reset
+      ? {
+          triggered: false,
+          completed: false,
+          dismissed: false,
+          completedSteps: [] as string[],
+          lastUpdatedAt: new Date(),
+        }
+      : {
+          triggered:
+            triggered !== undefined
+              ? triggered
+              : currentOnboarding.triggered ?? true,
+          completed:
+            completed !== undefined ? completed : Boolean(currentOnboarding.completed),
+          dismissed:
+            dismissed !== undefined ? dismissed : Boolean(currentOnboarding.dismissed),
+          completedSteps:
+            completedSteps !== undefined
+              ? Array.from(new Set<string>(completedSteps))
+              : Array.isArray(currentOnboarding.completedSteps)
+                ? currentOnboarding.completedSteps
+                : [],
+          lastUpdatedAt: new Date(),
+        };
+
+    user.preferences = {
+      theme: user.preferences?.theme || 'system',
+      notifications: user.preferences?.notifications || {
+        email: true,
+        inApp: true,
+        push: true,
+      },
+      onboarding: nextOnboarding,
+    };
+    user.markModified('preferences');
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Onboarding progress updated',
+      user: formatUser(user),
     });
   } catch (error) {
     next(error);

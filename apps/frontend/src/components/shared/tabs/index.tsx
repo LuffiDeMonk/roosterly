@@ -10,10 +10,11 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  type TabsVariant,
 } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-export { TabsList, TabsTrigger, TabsContent };
+export { TabsList, TabsTrigger, TabsContent, type TabsVariant };
 
 export interface TabItem {
   key: string;
@@ -36,7 +37,10 @@ export interface TabsProps {
   onValueChange?: (value: string) => void;
   className?: string;
   listClassName?: string;
+  triggerClassName?: string;
   contentClassName?: string;
+  listAriaLabel?: string;
+  variant?: TabsVariant;
   orientation?: "horizontal" | "vertical";
   children?: ReactNode;
 }
@@ -48,16 +52,23 @@ export interface CustomTabsProps extends TabsProps {
 interface TabTriggerItemProps {
   item: TabItem;
   isActive: boolean;
+  variant?: TabsVariant;
+  className?: string;
 }
 
-function TabTriggerItem({ item, isActive }: TabTriggerItemProps) {
+function TabTriggerItem({
+  item,
+  isActive,
+  variant = "default",
+  className,
+}: TabTriggerItemProps) {
   return (
     <TabsTrigger
-      key={item.key}
       value={item.key}
       disabled={item.disabled}
+      variant={variant}
       data-active={isActive ? "true" : undefined}
-      className="relative flex items-center gap-2 cursor-pointer"
+      className={cn("relative flex items-center gap-2 cursor-pointer", className)}
     >
       {item.icon && (
         <span className="flex items-center justify-center shrink-0">
@@ -79,7 +90,10 @@ export function Tabs({
   onValueChange,
   className,
   listClassName,
+  triggerClassName,
   contentClassName,
+  listAriaLabel,
+  variant = "default",
   orientation = "horizontal",
   children,
 }: TabsProps) {
@@ -87,29 +101,10 @@ export function Tabs({
   const resolvedDefaultKey = defaultActiveKey !== undefined ? defaultActiveKey : defaultValue;
   const resolvedOnChange = onChange || onValueChange;
 
-  // Fallback to compound children mode if no items are provided
-  if (!items || items.length === 0) {
-    return (
-      <PrimitiveTabs
-        value={resolvedActiveKey}
-        defaultValue={resolvedDefaultKey}
-        onValueChange={resolvedOnChange}
-        orientation={orientation}
-        className={cn(
-          "w-full min-w-0 max-w-full flex",
-          orientation === "vertical" ? "flex-row gap-6" : "flex-col",
-          className
-        )}
-      >
-        {children}
-      </PrimitiveTabs>
-    );
-  }
-
   const isControlled = resolvedActiveKey !== undefined;
   const currentKey = isControlled
     ? resolvedActiveKey
-    : resolvedDefaultKey || items[0]?.key;
+    : resolvedDefaultKey || items?.[0]?.key;
 
   const listRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -152,7 +147,7 @@ export function Tabs({
     const activeEl = el.querySelector<HTMLElement>(
       `[data-slot="tabs-trigger"][data-state="active"], [data-slot="tabs-trigger"][data-active="true"]`
     );
-    if (activeEl) {
+    if (activeEl && el.scrollWidth > el.clientWidth + 1) {
       activeEl.scrollIntoView({
         behavior: "smooth",
         block: "nearest",
@@ -161,6 +156,25 @@ export function Tabs({
     }
     checkScroll();
   }, [currentKey, orientation, checkScroll]);
+
+  // Fallback to compound children mode if no items are provided
+  if (!items || items.length === 0) {
+    return (
+      <PrimitiveTabs
+        value={resolvedActiveKey}
+        defaultValue={resolvedDefaultKey}
+        onValueChange={resolvedOnChange}
+        orientation={orientation}
+        className={cn(
+          "w-full min-w-0 max-w-full flex",
+          orientation === "vertical" ? "flex-row gap-6" : "flex-col",
+          className
+        )}
+      >
+        {children}
+      </PrimitiveTabs>
+    );
+  }
 
   return (
     <PrimitiveTabs
@@ -186,6 +200,8 @@ export function Tabs({
 
         <TabsList
           ref={listRef}
+          aria-label={listAriaLabel}
+          variant={variant}
           className={cn("scroll-smooth min-w-0 max-w-full", listClassName)}
           onScroll={checkScroll}
         >
@@ -194,6 +210,8 @@ export function Tabs({
               key={item.key}
               item={item}
               isActive={currentKey === item.key}
+              variant={variant}
+              className={triggerClassName}
             />
           ))}
         </TabsList>

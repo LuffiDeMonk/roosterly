@@ -11,6 +11,14 @@ export type UserRole =
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'INVITED';
 
+export interface IUserOnboardingPreferences {
+  triggered?: boolean;
+  completed: boolean;
+  dismissed: boolean;
+  completedSteps: string[];
+  lastUpdatedAt?: Date;
+}
+
 export interface IUserPreferences {
   theme: 'light' | 'dark' | 'system';
   notifications: {
@@ -18,6 +26,7 @@ export interface IUserPreferences {
     inApp: boolean;
     push: boolean;
   };
+  onboarding?: IUserOnboardingPreferences;
 }
 
 export interface IUser {
@@ -103,6 +112,13 @@ const UserSchema = new Schema<IUser>(
         email: { type: Boolean, default: true },
         inApp: { type: Boolean, default: true },
         push: { type: Boolean, default: true },
+      },
+      onboarding: {
+        triggered: { type: Boolean },
+        completed: { type: Boolean, default: false },
+        dismissed: { type: Boolean, default: false },
+        completedSteps: { type: [String], default: [] },
+        lastUpdatedAt: { type: Date },
       },
     },
   },

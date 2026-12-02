@@ -170,7 +170,7 @@ export function InChargePage() {
         </div>
 
         {/* Date Navigator */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div data-tour="incharge-date-nav" className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center border border-border rounded-xl bg-card shadow-xs">
             <Tooltip title="Previous Day">
               <Button variant="ghost" size="icon-sm" onClick={prevDay}>
@@ -218,6 +218,7 @@ export function InChargePage() {
       </div>
 
       {/* Daily Coverage Summary Banner (30% Deep Aegean Clinical Anchor) */}
+      <div data-tour="incharge-coverage" className="space-y-6">
       <div className="ward-banner rounded-[var(--radius-card)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="p-2.5 rounded-[var(--radius-input)] bg-white/12 border border-white/20 text-brand-banner-ink shrink-0">
@@ -344,6 +345,7 @@ export function InChargePage() {
             );
           })
         )}
+      </div>
       </div>
 
       {/* Action Hub Cards (Clickable Links) */}

@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -12,6 +12,7 @@ import {
   FormLabel,
   FormMessage,
   Alert,
+  Tabs,
   toast,
 } from "@/components/shared";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
@@ -54,7 +55,7 @@ function RegisterPage() {
     },
   });
 
-  const joinMode = form.watch("joinMode");
+  const joinMode = useWatch({ control: form.control, name: "joinMode" });
   const isBusy = form.formState.isSubmitting || isGoogleLoading;
 
   const getWardParams = (values: RegisterFormValues) => {
@@ -216,91 +217,80 @@ function RegisterPage() {
             <span className="text-xs font-medium text-muted-foreground block mb-1.5">
               Hospital or ward setup
             </span>
-            <div
-              role="tablist"
-              aria-label="Ward setup mode"
-              className="coral-groove grid grid-cols-2 p-1 rounded-full gap-1 mb-2.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={joinMode === "CODE"}
-                onClick={() => form.setValue("joinMode", "CODE")}
-                disabled={isBusy}
-                className={`h-8.5 px-3 rounded-full border text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-55 ${
-                  joinMode === "CODE"
-                    ? "bg-card border-brand/25 text-brand font-semibold shadow-[var(--shadow-card)]"
-                    : "border-transparent text-ink-muted hover:text-brand font-medium"
-                }`}
-              >
-                <UserPlus className="h-3.5 w-3.5 shrink-0" />
-                <span>Join with ward code</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={joinMode === "NEW_ORG"}
-                onClick={() => form.setValue("joinMode", "NEW_ORG")}
-                disabled={isBusy}
-                className={`h-8.5 px-3 rounded-full border text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-55 ${
-                  joinMode === "NEW_ORG"
-                    ? "bg-card border-brand/25 text-brand font-semibold shadow-[var(--shadow-card)]"
-                    : "border-transparent text-ink-muted hover:text-brand font-medium"
-                }`}
-              >
-                <Building2 className="h-3.5 w-3.5 shrink-0" />
-                <span>Create hospital or org</span>
-              </button>
-            </div>
-
-            {joinMode === "CODE" ? (
-              <FormField
-                control={form.control}
-                name="teamCode"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      Six-character ward code{" "}
-                      <span className="text-xs text-muted-foreground font-normal">
-                        (Optional — can join later)
-                      </span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="ED4B92"
-                        maxLength={6}
-                        className={`${AUTH_PILL_INPUT_CLASS} font-mono fig`}
-                        disabled={isBusy}
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(e.target.value.toUpperCase())
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            ) : (
-              <FormField
-                control={form.control}
-                name="organizationName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Hospital or organization name</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="St. Jude Regional Medical Center"
-                        className={AUTH_PILL_INPUT_CLASS}
-                        disabled={isBusy}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            <Tabs
+              variant="pill"
+              activeKey={joinMode}
+              onChange={(key) =>
+                form.setValue("joinMode", key as RegisterFormValues["joinMode"])
+              }
+              listAriaLabel="Ward setup mode"
+              listClassName="grid w-full grid-cols-2 mb-2.5"
+              triggerClassName="px-2 sm:px-3 text-[11.5px] sm:text-xs gap-1.5 min-w-0"
+              contentClassName="mt-0"
+              items={[
+                {
+                  key: "CODE",
+                  label: "Join with ward code",
+                  icon: <UserPlus className="h-3.5 w-3.5 shrink-0" />,
+                  disabled: isBusy,
+                  children: (
+                    <FormField
+                      control={form.control}
+                      name="teamCode"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            Six-character ward code{" "}
+                            <span className="text-xs text-muted-foreground font-normal">
+                              (Optional — can join later)
+                            </span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="ED4B92"
+                              maxLength={6}
+                              className={`${AUTH_PILL_INPUT_CLASS} font-mono fig`}
+                              disabled={isBusy}
+                              {...field}
+                              onChange={(e) =>
+                                field.onChange(e.target.value.toUpperCase())
+                              }
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ),
+                },
+                {
+                  key: "NEW_ORG",
+                  label: "Create hospital or org",
+                  icon: <Building2 className="h-3.5 w-3.5 shrink-0" />,
+                  disabled: isBusy,
+                  children: (
+                    <FormField
+                      control={form.control}
+                      name="organizationName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Hospital or organization name</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="St. Jude Regional Medical Center"
+                              className={AUTH_PILL_INPUT_CLASS}
+                              disabled={isBusy}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ),
+                },
+              ]}
+            />
           </div>
 
           <div className="pt-1">

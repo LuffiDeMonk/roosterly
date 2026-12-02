@@ -235,6 +235,16 @@ export class GoogleOauthService {
         roles: ['STAFF'],
         status: 'ACTIVE',
         isEmailVerified: profile.emailVerified !== false,
+        preferences: {
+          theme: 'system',
+          notifications: { email: true, inApp: true, push: true },
+          onboarding: {
+            triggered: false,
+            completed: false,
+            dismissed: false,
+            completedSteps: [],
+          },
+        },
       });
       isNewUser = true;
 

@@ -12,7 +12,9 @@ import { NotFound } from "@/components/NotFound";
 import { ThemeProvider } from "@/context/theme-context";
 import { AuthProvider } from "@/context/auth-context";
 import { TeamProvider } from "@/context/team-context";
+import { GuideProvider } from "@/context/guide-context";
 import { AppShell } from "@/components/layout/app-shell";
+import { GuideHubModal, GuideSpotlightTour } from "@/components/guide";
 import { Toaster, Spinner } from "@/components/shared";
 import appCss from "../index.css?url";
 import setupLocatorUI from "@locator/runtime";
@@ -82,10 +84,14 @@ function RootComponent() {
         <ThemeProvider>
           <AuthProvider>
             <TeamProvider>
-              <AppShell>
-                <Outlet />
-              </AppShell>
-              <Toaster richColors closeButton position="top-right" />
+              <GuideProvider>
+                <AppShell>
+                  <Outlet />
+                </AppShell>
+                <GuideHubModal />
+                <GuideSpotlightTour />
+                <Toaster richColors closeButton position="top-right" />
+              </GuideProvider>
             </TeamProvider>
           </AuthProvider>
         </ThemeProvider>

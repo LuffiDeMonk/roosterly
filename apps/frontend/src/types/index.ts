@@ -9,6 +9,24 @@ export type UserRole =
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'INVITED';
 
+export interface UserOnboardingPreferences {
+  triggered?: boolean;
+  completed?: boolean;
+  dismissed?: boolean;
+  completedSteps?: string[];
+  lastUpdatedAt?: string;
+}
+
+export interface UserPreferences {
+  theme?: 'light' | 'dark' | 'system';
+  notifications?: {
+    email?: boolean;
+    inApp?: boolean;
+    push?: boolean;
+  };
+  onboarding?: UserOnboardingPreferences;
+}
+
 export interface User {
   _id: string;
   email: string;
@@ -23,6 +41,7 @@ export interface User {
   isEmailVerified?: boolean;
   department?: string;
   jobTitle?: string;
+  preferences?: UserPreferences;
 }
 
 export interface Organization {
