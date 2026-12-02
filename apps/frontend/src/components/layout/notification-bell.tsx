@@ -137,7 +137,7 @@ export const NotificationBell: React.FC = () => {
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-80 sm:w-96 p-0 shadow-[var(--shadow-popover)] border-0 rounded-[var(--radius-card)] bg-popover"
+        className="w-[calc(100vw-1rem)] max-w-80 sm:w-96 sm:max-w-96 p-0 shadow-[var(--shadow-popover)] border-0 rounded-[var(--radius-card)] bg-popover"
       >
         {/* Header */}
         <div className="flex items-center justify-between p-3.5 border-b border-border bg-brand-surface/70">

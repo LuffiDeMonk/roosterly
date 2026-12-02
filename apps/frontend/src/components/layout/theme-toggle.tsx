@@ -25,7 +25,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       size="icon-sm"
       onClick={() => setTheme(nextTheme)}
       className={cn(
-        "relative h-9 w-9 rounded-[var(--radius-input)] text-ink-2 hover:text-foreground transition-colors",
+        "relative h-8 w-8 sm:h-9 sm:w-9 rounded-[var(--radius-input)] text-ink-2 hover:text-foreground transition-colors",
         className,
       )}
       aria-label={label}

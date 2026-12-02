@@ -48,7 +48,7 @@ export function AuthSplitLayout({
       {/* Left Form Section */}
       <div className="relative z-10 flex w-full flex-col lg:w-1/2">
         {/* Top Bar Branding + Theme Switch */}
-        <div className="flex items-center justify-between px-6 pt-5 sm:px-10 sm:pt-7">
+        <div className="flex items-center justify-between px-4 pt-4 sm:px-8 sm:pt-6 lg:px-10 lg:pt-7">
           <Link
             to="/"
             aria-label="Roosterly home"

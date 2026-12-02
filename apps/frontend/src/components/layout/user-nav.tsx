@@ -45,16 +45,16 @@ export const UserNav: React.FC = () => {
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
         <Link
           to="/login"
-          className="text-sm font-medium text-ink-2 hover:text-brand transition-colors whitespace-nowrap"
+          className="text-xs sm:text-sm font-medium text-ink-2 hover:text-brand transition-colors whitespace-nowrap"
         >
           Sign in
         </Link>
         <Link
           to="/register"
-          className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-[var(--radius-stock)] text-sm font-semibold bg-brand text-brand-ink hover:bg-brand-hover whitespace-nowrap no-underline transition-[background-color,transform] hover:-translate-y-px active:translate-y-px shadow-xs"
+          className="inline-flex items-center justify-center min-h-8 sm:min-h-9 px-2 sm:px-3.5 rounded-[var(--radius-stock)] text-xs sm:text-sm font-semibold bg-brand text-brand-ink hover:bg-brand-hover whitespace-nowrap no-underline transition-[background-color,transform] hover:-translate-y-px active:translate-y-px shadow-xs"
         >
           Create ward
         </Link>
@@ -76,7 +76,7 @@ export const UserNav: React.FC = () => {
         {isSupervisor && (
           <Badge
             variant="brand"
-            className="hidden lg:flex items-center gap-1 text-xs px-2.5 py-0.5 font-medium"
+            className="hidden xl:flex items-center gap-1 text-xs px-2.5 py-0.5 font-medium"
           >
             <ShieldCheck className="h-3 w-3" />
             Supervisor
@@ -102,7 +102,7 @@ export const UserNav: React.FC = () => {
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-76 sm:w-80 p-2 shadow-[var(--shadow-popover)] rounded-[var(--radius-card)] border-0 bg-popover"
+            className="w-[calc(100vw-1rem)] max-w-80 sm:w-80 p-2 shadow-[var(--shadow-popover)] rounded-[var(--radius-card)] border-0 bg-popover"
           >
             <div className="rounded-[var(--radius-input)] bg-brand-surface p-3 mb-1.5 border border-brand/15">
               <div className="flex items-start gap-3">
