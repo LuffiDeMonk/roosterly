@@ -9,23 +9,31 @@ import {
 import { getBrowserCookie, removeBrowserCookie } from '@/store/storage-utils';
 import { queryClient } from '@/lib/query-client';
 
+const isLoopbackHost = (hostname: string): boolean =>
+  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+
+function normalizeApiOrigin(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  return trimmed === '/api' ? '' : trimmed.replace(/\/api$/, '');
+}
+
 function resolveApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_URL || '';
+  const configured = normalizeApiOrigin(import.meta.env.VITE_API_URL || '');
   if (!configured || typeof window === 'undefined') {
     return configured;
   }
 
-  // In local dev, keep API requests same-origin when browser host differs (e.g. 127.0.0.1 vs localhost)
-  // so OAuth httpOnly cookies set via Vite's /api proxy are always sent and cleared consistently.
-  if (import.meta.env.DEV) {
-    try {
-      const configuredUrl = new URL(configured, window.location.origin);
-      if (configuredUrl.hostname !== window.location.hostname) {
-        return '';
-      }
-    } catch {
-      return configured;
+  try {
+    const configuredUrl = new URL(configured, window.location.origin);
+    // Guard against localhost VITE_API_URL in production or mismatched loopback host in dev
+    if (
+      (isLoopbackHost(configuredUrl.hostname) && !isLoopbackHost(window.location.hostname)) ||
+      (import.meta.env.DEV && configuredUrl.hostname !== window.location.hostname)
+    ) {
+      return '';
     }
+  } catch {
+    return configured;
   }
 
   return configured;

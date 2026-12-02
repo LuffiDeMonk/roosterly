@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import apiRouter from './routes/index.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Middlewares
 app.use(

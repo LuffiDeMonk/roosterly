@@ -39,6 +39,7 @@ const frontendOutput = path.resolve('apps/frontend/.vercel/output');
 
 if (fs.existsSync(frontendOutput)) {
   console.log('[roosterly-build] Synchronizing frontend output to root .vercel/output...');
+  fs.rmSync(rootOutput, { recursive: true, force: true });
   fs.mkdirSync(rootOutput, { recursive: true });
   fs.cpSync(frontendOutput, rootOutput, { recursive: true });
 } else if (!fs.existsSync(rootOutput)) {
@@ -97,13 +98,15 @@ if (fs.existsSync(configPath)) {
 
   // Remove existing /api routes if any to prevent duplicates
   config.routes = config.routes.filter(
-    (r) => r.dest !== '/api' && (!r.src || !r.src.includes('/api'))
+    (r) =>
+      (!r.dest || !r.dest.startsWith('/api')) &&
+      (!r.src || !r.src.includes('/api'))
   );
 
-  // Define API routing rule mapping all /api requests to api.func
+  // Preserve the /api subpath in __api_path because Build Output API v3 rewrites req.url to dest
   const apiRoute = {
-    src: '^/api(?:/(.*))?$',
-    dest: '/api',
+    src: '^/api(?:/(?<__api_path>.*))?$',
+    dest: '/api?__api_path=$__api_path',
   };
 
   // Find index of frontend fallback route or append before it
