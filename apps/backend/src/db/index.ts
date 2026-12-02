@@ -3,16 +3,76 @@ import { loadBackendEnv } from '../utils/load-env.js';
 
 loadBackendEnv();
 
-let isConnected = false;
+export type DatabaseErrorCode = 'DB_NOT_CONFIGURED' | 'DB_CONNECTION_FAILED';
+
+export class DatabaseConnectionError extends Error {
+  public readonly status = 503;
+  public readonly statusCode = 503;
+  public readonly code: DatabaseErrorCode;
+
+  constructor(message: string, code: DatabaseErrorCode) {
+    super(message);
+    this.name = 'DatabaseConnectionError';
+    this.code = code;
+  }
+}
+
+interface MongooseConnectionCache {
+  promise: Promise<typeof mongoose> | null;
+  listenersRegistered: boolean;
+}
+
+declare global {
+  // Shared across hot-reloads and serverless invocations in the same Node process
+  var __roosterlyMongooseCache: MongooseConnectionCache | undefined;
+}
+
+function getConnectionCache(): MongooseConnectionCache {
+  if (!globalThis.__roosterlyMongooseCache) {
+    globalThis.__roosterlyMongooseCache = {
+      promise: null,
+      listenersRegistered: false,
+    };
+  }
+  return globalThis.__roosterlyMongooseCache;
+}
+
+function registerConnectionListeners(cache: MongooseConnectionCache): void {
+  if (cache.listenersRegistered) return;
+  cache.listenersRegistered = true;
+
+  mongoose.connection.on('error', (err) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('❌ MongoDB connection error:', sanitizeErrorMessage(msg));
+  });
+
+  mongoose.connection.on('disconnected', () => {
+    if (mongoose.connection.readyState === 0) {
+      console.warn('⚠️ MongoDB disconnected');
+    }
+  });
+}
+
+function sanitizeErrorMessage(message: string): string {
+  // Never leak credentials if a driver error echoes a connection string
+  return message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, 'mongodb://<redacted>');
+}
 
 /**
  * Defensive sanitizer for MongoDB connection URIs:
- * Detects literal % characters in user passwords not followed by two hex digits
- * and safely encodes them as %25 to prevent MongoDB driver "URI malformed" crashes.
+ * Strips accidental wrapping quotes and encodes literal % characters in user passwords
+ * that are not followed by two hex digits to prevent MongoDB driver "URI malformed" errors.
  */
 function sanitizeMongoUri(uri: string): string {
   try {
-    const trimmed = uri.trim();
+    let trimmed = uri.trim();
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
+
     const atIndex = trimmed.lastIndexOf('@');
     const schemeIndex = trimmed.indexOf('://');
     if (atIndex !== -1 && schemeIndex !== -1) {
@@ -33,36 +93,80 @@ function sanitizeMongoUri(uri: string): string {
   }
 }
 
+function getReadyState(): number {
+  return mongoose.connection.readyState;
+}
+
 const connectDB = async (): Promise<void> => {
-  if (isConnected || mongoose.connection.readyState >= 1) {
+  if (getReadyState() === mongoose.STATES.connected) {
     return;
   }
 
-  const rawUri = process.env.MONGO_URI || process.env.MONGODB_URI;
-  if (!rawUri) {
-    console.warn('⚠️ MONGO_URI (or MONGODB_URI) is not defined in environment variables');
-    return;
+  const cache = getConnectionCache();
+  registerConnectionListeners(cache);
+
+  if (!cache.promise) {
+    const rawUri = process.env.MONGO_URI || process.env.MONGODB_URI;
+    if (!rawUri || !rawUri.trim()) {
+      console.error('❌ MONGO_URI (or MONGODB_URI) is not defined in environment variables');
+      throw new DatabaseConnectionError(
+        'Database is not configured: MONGO_URI (or MONGODB_URI) environment variable is missing.',
+        'DB_NOT_CONFIGURED'
+      );
+    }
+
+    const mongoUri = sanitizeMongoUri(rawUri);
+    mongoose.set('bufferCommands', false);
+
+    let attempt!: Promise<typeof mongoose>;
+    attempt = (async () => {
+      try {
+        if (getReadyState() === mongoose.STATES.connecting) {
+          await mongoose.connection.asPromise();
+          if (getReadyState() === mongoose.STATES.connected) {
+            return mongoose;
+          }
+        }
+
+        if (getReadyState() === mongoose.STATES.disconnecting) {
+          await mongoose.disconnect().catch(() => {});
+        }
+
+        const conn = await mongoose.connect(mongoUri, {
+          serverSelectionTimeoutMS: 5000,
+          connectTimeoutMS: 5000,
+          socketTimeoutMS: 45000,
+          maxPoolSize: 10,
+          bufferCommands: false,
+        });
+
+        console.log(`✅ MongoDB connected: ${conn.connection.host}`);
+        return conn;
+      } catch (error) {
+        const rawMessage = error instanceof Error ? error.message : String(error);
+        const safeMessage = sanitizeErrorMessage(rawMessage);
+        console.error('❌ MongoDB connection failed:', safeMessage);
+        throw new DatabaseConnectionError(
+          `Database connection failed: ${safeMessage}`,
+          'DB_CONNECTION_FAILED'
+        );
+      } finally {
+        if (cache.promise === attempt) {
+          cache.promise = null;
+        }
+      }
+    })();
+
+    cache.promise = attempt;
   }
 
-  const mongoUri = sanitizeMongoUri(rawUri);
+  await cache.promise;
 
-  try {
-    const conn = await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 8000,
-    });
-    isConnected = true;
-    console.log(`✅ MongoDB connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error('❌ MongoDB connection failed');
-    if (error instanceof Error) {
-      console.error(error.message);
-    } else {
-      console.error(error);
-    }
-    // Only hard exit in local dev, avoid killing serverless processes
-    if (process.env.NODE_ENV !== 'production') {
-      process.exit(1);
-    }
+  if (getReadyState() !== mongoose.STATES.connected) {
+    throw new DatabaseConnectionError(
+      'Database connection could not be established.',
+      'DB_CONNECTION_FAILED'
+    );
   }
 };
 

@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express';
 import app from '../apps/backend/src/app.js';
-import connectDB from '../apps/backend/src/db/index.js';
 
 const API_PATH_PARAM = '__api_path';
 
@@ -69,7 +68,6 @@ export function restoreVercelApiUrl(
 
 export default async function handler(req: Request, res: Response) {
   restoreVercelApiUrl(req);
-  await connectDB();
 
   return new Promise<void>((resolve, reject) => {
     if (res.writableEnded) {
